@@ -139,7 +139,7 @@ QList<BasePage*> InstallLoaderDialog::getPages()
              // Forge
              new InstallLoaderPage("net.minecraftforge", "forge", tr("Forge"), {}, profile),
              // Cleanroom Loader
-             new InstallLoaderPage("com.cleanroommc.cleanroom", "forge", tr("Cleanroom"), {}, profile),
+             new InstallLoaderPage("com.cleanroommc.cleanroom", "flame", tr("Cleanroom"), {}, profile),
              // Fabric
              new InstallLoaderPage("net.fabricmc.fabric-loader", "fabricmc", tr("Fabric"), Version("1.14"), profile),
              // Quilt
@@ -159,9 +159,9 @@ QList<BasePage*> InstallLoaderDialog::getPages()
              // Meddle
              new InstallLoaderPage("net.fyberoptic.meddle", "liteloader", tr("Meddle"), {}, profile),
              // NilLoader
-             new InstallLoaderPage("com.unascribed.nilloader", "custom", tr("NilLoader"), {}, profile),
+             new InstallLoaderPage("com.unascribed.nilloader", "gear", tr("NilLoader"), {}, profile),
              // FoxLoader
-             new InstallLoaderPage("com.fox2code.foxloader", "custom", tr("FoxLoader"), {}, profile)
+             new InstallLoaderPage("com.fox2code.foxloader", "fox", tr("FoxLoader"), {}, profile)
     };
 }
 
