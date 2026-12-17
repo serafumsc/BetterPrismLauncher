@@ -13,7 +13,7 @@
  *  GNU General Public License for more details.
  *
  *  You should have received a copy of the GNU General Public License
- *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *  along with this program.  If not, see <https://gnu.org>.
  */
 
 #include "InstallLoaderDialog.h"
@@ -116,7 +116,7 @@ InstallLoaderDialog::InstallLoaderDialog(PackProfile* profile, const QString& ui
 
     setWindowTitle(dialogTitle());
     setWindowModality(Qt::WindowModal);
-    resize(520, 347);
+    resize(520, 420);
 
     for (BasePage* page : container->getPages()) {
         if (page->id() == uid)
@@ -138,18 +138,30 @@ QList<BasePage*> InstallLoaderDialog::getPages()
              new InstallLoaderPage("net.neoforged", "neoforged", tr("NeoForge"), {}, profile),
              // Forge
              new InstallLoaderPage("net.minecraftforge", "forge", tr("Forge"), {}, profile),
+             // Cleanroom Loader
+             new InstallLoaderPage("com.cleanroommc.cleanroom", "forge", tr("Cleanroom"), {}, profile),
              // Fabric
              new InstallLoaderPage("net.fabricmc.fabric-loader", "fabricmc", tr("Fabric"), Version("1.14"), profile),
              // Quilt
              new InstallLoaderPage("org.quiltmc.quilt-loader", "quiltmc", tr("Quilt"), Version("1.14"), profile),
              // LiteLoader
              new InstallLoaderPage("com.mumfrey.liteloader", "liteloader", tr("LiteLoader"), {}, profile),
-        // Babric
+             // Babric
              new InstallLoaderPage("babric.loader", "babric", tr("Babric"), {}, profile),
+             // Babric (BTA)
+             new InstallLoaderPage("babric.bta", "babric", tr("Babric (BTA)"), {}, profile),
              // Ornithe
              new InstallLoaderPage("net.ornithemc.osl", "ornithe", tr("Ornithe"), {}, profile),
              // Legacy Fabric
-             new InstallLoaderPage("net.legacyfabric.fabric-loader", "legacyfabric", tr("Legacy Fabric"), {}, profile)
+             new InstallLoaderPage("net.legacyfabric.fabric-loader", "legacyfabric", tr("Legacy Fabric"), {}, profile),
+             // Rift
+             new InstallLoaderPage("org.dimdev.rift", "fabricmc", tr("Rift"), {}, profile),
+             // Meddle
+             new InstallLoaderPage("net.fyberoptic.meddle", "liteloader", tr("Meddle"), {}, profile),
+             // NilLoader
+             new InstallLoaderPage("com.unascribed.nilloader", "custom", tr("NilLoader"), {}, profile),
+             // FoxLoader
+             new InstallLoaderPage("com.fox2code.foxloader", "custom", tr("FoxLoader"), {}, profile)
     };
 }
 
@@ -176,3 +188,4 @@ void InstallLoaderDialog::done(int result)
     QDialog::done(result);
 }
 #include "InstallLoaderDialog.moc"
+
