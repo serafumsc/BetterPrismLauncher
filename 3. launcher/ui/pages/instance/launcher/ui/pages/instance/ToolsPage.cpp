@@ -1,4 +1,5 @@
 #include "../../../../ToolsPage.h"
+
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QSplitter>
@@ -13,6 +14,8 @@
 #include <QProcess>
 #include <QDesktopServices>
 #include <QUrl>
+#include <QMessageBox>
+#include <QLocale>
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
 #include <QNetworkReply>
@@ -20,6 +23,7 @@
 
 #include "Application.h"
 #include "BuildConfig.h"
+#include "settings/SettingsObject.h"
 
 ToolsPage::ToolsPage(MinecraftInstance* inst, QWidget* parent)
     : QWidget(parent), m_inst(inst)
@@ -120,6 +124,8 @@ void ToolsPage::downloadSelected()
     auto obj = item->data(Qt::UserRole).toJsonObject();
     QString url = obj["url"].toString();
     QString filename = obj["filename"].toString();
+    QString toolName = obj["name"].toString();
+    QString preCmd = obj["preLaunchCommand"].toString();
     if (url.isEmpty() || filename.isEmpty())
         return;
 
@@ -134,7 +140,7 @@ void ToolsPage::downloadSelected()
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 
     auto* reply = nam->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, nam, destPath, filename]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, nam, destPath, filename, toolName, preCmd]() {
         reply->deleteLater();
         nam->deleteLater();
         m_downloadBtn->setEnabled(true);
@@ -148,6 +154,39 @@ void ToolsPage::downloadSelected()
         if (f.open(QIODevice::WriteOnly)) {
             f.write(reply->readAll());
             f.close();
+
+            if (!preCmd.isEmpty() && m_inst && m_inst->settings()) {
+                QString lang = APPLICATION->settings()->get("Language").toString();
+                if (lang.isEmpty())
+                    lang = QLocale().name();
+
+                QString title = tr("Auto-launch Tool");
+                QString text = tr("A pre-launch command will be added to this instance so \"%1\" starts automatically with the game:\n\n%2\n\nDo you want to apply this command?").arg(toolName, preCmd);
+
+                if (lang.startsWith("ru", Qt::CaseInsensitive)) {
+                    title = QStringLiteral("Автозапуск утилиты");
+                    text = QStringLiteral("В настройки этого экземпляра будет добавлена предстартовая команда, чтобы «%1» автоматически включался вместе с игрой:\n\n%2\n\nДобавить эту команду? (Вы можете отказаться)").arg(toolName, preCmd);
+                } else if (lang.startsWith("uk", Qt::CaseInsensitive)) {
+                    title = QStringLiteral("Автозапуск утиліти");
+                    text = QStringLiteral("До налаштувань цього екземпляра буде додано передстартову команду, щоб «%1» автоматично вмикався разом із грою:\n\n%2\n\nДодати цю команду? (Ви можете відмовитися)").arg(toolName, preCmd);
+                } else if (lang.startsWith("be", Qt::CaseInsensitive)) {
+                    title = QStringLiteral("Аўтазапуск утыліты");
+                    text = QStringLiteral("У налады гэтага экзэмпляра будзе дададзена перадстартавая каманда, каб «%1» аўтаматычна ўключаўся разам з гульнёй:\n\n%2\n\nДадаць гэтую каманду? (Вы можаце адмовіцца)").arg(toolName, preCmd);
+                }
+
+                auto ans = QMessageBox::question(this, title, text, QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+                if (ans == QMessageBox::Yes) {
+                    auto s = m_inst->settings();
+                    s->set("OverrideCommands", true);
+                    QString existing = s->get("PreLaunchCommand").toString().trimmed();
+                    if (existing.isEmpty()) {
+                        s->set("PreLaunchCommand", preCmd);
+                    } else if (!existing.contains(preCmd)) {
+                        s->set("PreLaunchCommand", existing + " && " + preCmd);
+                    }
+                }
+            }
+
             m_statusLabel->setText(tr("Installed: %1").arg(filename));
             reloadInstalledList();
         }
@@ -246,4 +285,5 @@ void ToolsPage::syncSensitivityToNinjabrain()
     int pct = qRound(mcSens * 200.0);
     m_statusLabel->setText(tr("Synced Ninjabrain Bot sensitivity: %1% (MC=%2)").arg(pct).arg(mcSens, 0, 'f', 4));
 }
+
 
