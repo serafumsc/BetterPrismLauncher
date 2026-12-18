@@ -948,8 +948,9 @@ SET(LAUNCHER_SOURCES
     ui/pages/instance/ServersPage.cpp
     ui/pages/instance/ServersPage.h
     ui/pages/instance/WorldListPage.cpp
-    ui/pages/instance/ToolsPage.h
-    ui/pages/instance/ToolsPage.cpp
+    "../3. launcher/ui/pages/instance/ToolsPage.h"
+"../3. launcher/ui/pages/instance/launcher/ui/pages/instance/ToolsPage.cpp"
+
 
     ui/pages/instance/WorldListPage.h
     ui/pages/instance/McClient.cpp
