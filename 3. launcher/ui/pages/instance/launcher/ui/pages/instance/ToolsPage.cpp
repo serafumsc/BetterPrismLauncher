@@ -245,3 +245,95 @@ void ToolsPage::removeSelected()
             s->set("PreLaunchCommand", kept.join(" && "));
             if (kept.isEmpty())
 
+            if (kept.isEmpty())
+                s->set("OverrideCommands", false);
+        }
+    }
+
+    m_statusLabel->setText(tr("Removed: %1").arg(item->text()));
+    reloadInstalledList();
+}
+
+void ToolsPage::launchSelected()
+{
+    auto* item = m_installedList->currentItem();
+    if (!item)
+        return;
+
+    QString path = item->data(Qt::UserRole).toString();
+    if (m_autoSyncCheck->isChecked() && path.contains("ninjabrain", Qt::CaseInsensitive)) {
+        syncSensitivityToNinjabrain();
+    }
+
+    if (path.endsWith(".jar", Qt::CaseInsensitive)) {
+        QProcess::startDetached("javaw", {"-jar", path});
+    } else if (path.endsWith(".exe", Qt::CaseInsensitive)) {
+        QProcess::startDetached(path, {});
+    } else {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    }
+}
+
+void ToolsPage::openToolsFolder()
+{
+    QString toolsPath = instanceToolsDir();
+    QDir().mkpath(toolsPath);
+    QDesktopServices::openUrl(QUrl::fromLocalFile(QDir(toolsPath).absolutePath()));
+}
+
+double ToolsPage::readMinecraftSensitivity() const
+{
+    QString optPath = QDir(m_inst->gameRoot()).filePath("options.txt");
+    QFile f(optPath);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+        return -1.0;
+
+    QTextStream in(&f);
+    while (!in.atEnd()) {
+        QString line = in.readLine().trimmed();
+        if (line.startsWith("mouseSensitivity:")) {
+            bool ok = false;
+            double val = line.mid(QString("mouseSensitivity:").length()).toDouble(&ok);
+            if (ok)
+                return val;
+        }
+    }
+    return -1.0;
+}
+
+void ToolsPage::syncSensitivityToNinjabrain()
+{
+    double mcSens = readMinecraftSensitivity();
+    if (mcSens < 0.0) {
+        m_statusLabel->setText(tr("options.txt not found or mouseSensitivity missing in this instance."));
+        return;
+    }
+
+    double f = mcSens * 0.6 + 0.2;
+    double step = f * f * f * 8.0 * 0.15;
+    double nbSensitivity = step * (M_PI / 180.0);
+
+#ifdef Q_OS_WIN
+    QString regPath = QString("HKEY_CURRENT_USER%1Software%1JavaSoft%1Prefs%1ninjabrainbot").arg(QChar(92));
+    QSettings reg(regPath, QSettings::NativeFormat);
+    reg.setValue("sensitivity", QString::number(nbSensitivity, 'g', 15));
+    reg.sync();
+#endif
+
+    QString settingsPath = QDir(instanceToolsDir()).filePath("settings.json");
+    QFile sf(settingsPath);
+    if (sf.exists() && sf.open(QIODevice::ReadOnly)) {
+        auto doc = QJsonDocument::fromJson(sf.readAll());
+        sf.close();
+        auto obj = doc.object();
+        obj["sensitivity"] = nbSensitivity;
+        if (sf.open(QIODevice::WriteOnly)) {
+            sf.write(QJsonDocument(obj).toJson());
+            sf.close();
+        }
+    }
+
+    int pct = qRound(mcSens * 200.0);
+    m_statusLabel->setText(tr("Synced Ninjabrain Bot sensitivity: %1% (MC=%2)").arg(pct).arg(mcSens, 0, 'f', 4));
+}
+
