@@ -1,4 +1,5 @@
 #pragma once
+#include "ui/pages/instance/ToolsPage.h"
 #include <FileSystem.h>
 #include <ui/pages/instance/DataPackPage.h>
 #include "minecraft/MinecraftInstance.h"
