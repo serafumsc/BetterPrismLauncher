@@ -29,7 +29,6 @@ ToolsPage::ToolsPage(MinecraftInstance* inst, QWidget* parent)
     : QWidget(parent), m_inst(inst)
 {
     auto* mainLayout = new QVBoxLayout(this);
-
     auto* splitter = new QSplitter(Qt::Horizontal, this);
 
     auto* catBox = new QGroupBox(tr("Available Tools (Catalog)"), this);
@@ -44,15 +43,17 @@ ToolsPage::ToolsPage(MinecraftInstance* inst, QWidget* parent)
     catBtns->addWidget(m_downloadBtn);
     catLayout->addLayout(catBtns);
 
-    auto* instBox = new QGroupBox(tr("Installed Tools"), this);
+    auto* instBox = new QGroupBox(tr("Installed Tools (This Instance)"), this);
     auto* instLayout = new QVBoxLayout(instBox);
     m_installedList = new QListWidget(instBox);
     instLayout->addWidget(m_installedList);
 
     auto* instBtns = new QHBoxLayout();
-    m_launchBtn = new QPushButton(tr("Launch Tool"), instBox);
+    m_launchBtn = new QPushButton(tr("Launch"), instBox);
+    m_removeBtn = new QPushButton(tr("Remove"), instBox);
     auto* folderBtn = new QPushButton(tr("Open Folder"), instBox);
     instBtns->addWidget(m_launchBtn);
+    instBtns->addWidget(m_removeBtn);
     instBtns->addWidget(folderBtn);
     instLayout->addLayout(instBtns);
 
@@ -75,11 +76,19 @@ ToolsPage::ToolsPage(MinecraftInstance* inst, QWidget* parent)
     connect(refreshBtn, &QPushButton::clicked, this, &ToolsPage::refreshCatalog);
     connect(m_downloadBtn, &QPushButton::clicked, this, &ToolsPage::downloadSelected);
     connect(m_launchBtn, &QPushButton::clicked, this, &ToolsPage::launchSelected);
+    connect(m_removeBtn, &QPushButton::clicked, this, &ToolsPage::removeSelected);
     connect(folderBtn, &QPushButton::clicked, this, &ToolsPage::openToolsFolder);
     connect(m_syncBtn, &QPushButton::clicked, this, &ToolsPage::syncSensitivityToNinjabrain);
 
     reloadInstalledList();
     refreshCatalog();
+}
+
+QString ToolsPage::instanceToolsDir() const
+{
+    if (m_inst)
+        return QDir(m_inst->instanceRoot()).filePath("tools");
+    return QDir::current().filePath("tools");
 }
 
 void ToolsPage::refreshCatalog()
@@ -125,12 +134,12 @@ void ToolsPage::downloadSelected()
     QString url = obj["url"].toString();
     QString filename = obj["filename"].toString();
     QString toolName = obj["name"].toString();
-    QString preCmd = obj["preLaunchCommand"].toString();
     if (url.isEmpty() || filename.isEmpty())
         return;
 
-    QDir().mkpath("tools");
-    QString destPath = QDir("tools").filePath(filename);
+    QString toolsPath = instanceToolsDir();
+    QDir().mkpath(toolsPath);
+    QString destPath = QDir(toolsPath).filePath(filename);
 
     m_downloadBtn->setEnabled(false);
     m_statusLabel->setText(tr("Downloading %1...").arg(filename));
@@ -140,7 +149,7 @@ void ToolsPage::downloadSelected()
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 
     auto* reply = nam->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, nam, destPath, filename, toolName, preCmd]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, nam, destPath, filename, toolName]() {
         reply->deleteLater();
         nam->deleteLater();
         m_downloadBtn->setEnabled(true);
@@ -155,13 +164,21 @@ void ToolsPage::downloadSelected()
             f.write(reply->readAll());
             f.close();
 
+            QString nativePath = QDir::toNativeSeparators(destPath);
+            QString preCmd;
+            if (filename.endsWith(".exe", Qt::CaseInsensitive)) {
+                preCmd = QString("cmd /c start \"\" \"%1\"").arg(nativePath);
+            } else if (filename.endsWith(".jar", Qt::CaseInsensitive)) {
+                preCmd = QString("cmd /c start \"\" javaw -jar \"%1\"").arg(nativePath);
+            }
+
             if (!preCmd.isEmpty() && m_inst && m_inst->settings()) {
                 QString lang = APPLICATION->settings()->get("Language").toString();
                 if (lang.isEmpty())
                     lang = QLocale().name();
 
                 QString title = tr("Auto-launch Tool");
-                QString text = tr("A pre-launch command will be added to this instance so \"%1\" starts automatically with the game:\n\n%2\n\nDo you want to apply this command?").arg(toolName, preCmd);
+                QString text = tr("A pre-launch command will be added to this instance so \"%1\" starts automatically with the game:\n\n%2\n\nApply this command?").arg(toolName, preCmd);
 
                 if (lang.startsWith("ru", Qt::CaseInsensitive)) {
                     title = QStringLiteral("Автозапуск утилиты");
@@ -196,7 +213,7 @@ void ToolsPage::downloadSelected()
 void ToolsPage::reloadInstalledList()
 {
     m_installedList->clear();
-    QDir dir("tools");
+    QDir dir(instanceToolsDir());
     if (!dir.exists())
         return;
     for (const auto& entry : dir.entryInfoList(QDir::Files | QDir::NoDotAndDotDot)) {
@@ -205,85 +222,26 @@ void ToolsPage::reloadInstalledList()
     }
 }
 
-void ToolsPage::launchSelected()
+void ToolsPage::removeSelected()
 {
     auto* item = m_installedList->currentItem();
     if (!item)
         return;
 
     QString path = item->data(Qt::UserRole).toString();
-    if (m_autoSyncCheck->isChecked() && path.contains("ninjabrain", Qt::CaseInsensitive)) {
-        syncSensitivityToNinjabrain();
-    }
+    QString nativePath = QDir::toNativeSeparators(path);
+    QFile::remove(path);
 
-    if (path.endsWith(".jar", Qt::CaseInsensitive)) {
-        QProcess::startDetached("javaw", {"-jar", path});
-    } else if (path.endsWith(".exe", Qt::CaseInsensitive)) {
-        QProcess::startDetached(path, {});
-    } else {
-        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
-    }
-}
-
-void ToolsPage::openToolsFolder()
-{
-    QDir().mkpath("tools");
-    QDesktopServices::openUrl(QUrl::fromLocalFile(QDir("tools").absolutePath()));
-}
-
-double ToolsPage::readMinecraftSensitivity() const
-{
-    QString optPath = QDir(m_inst->gameRoot()).filePath("options.txt");
-    QFile f(optPath);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
-        return -1.0;
-
-    QTextStream in(&f);
-    while (!in.atEnd()) {
-        QString line = in.readLine().trimmed();
-        if (line.startsWith("mouseSensitivity:")) {
-            bool ok = false;
-            double val = line.mid(QString("mouseSensitivity:").length()).toDouble(&ok);
-            if (ok)
-                return val;
-        }
-    }
-    return -1.0;
-}
-
-void ToolsPage::syncSensitivityToNinjabrain()
-{
-    double mcSens = readMinecraftSensitivity();
-    if (mcSens < 0.0) {
-        m_statusLabel->setText(tr("options.txt not found or mouseSensitivity missing in this instance."));
-        return;
-    }
-
-    double f = mcSens * 0.6 + 0.2;
-    double step = f * f * f * 8.0 * 0.15;
-    double nbSensitivity = step * (M_PI / 180.0);
-
-#ifdef Q_OS_WIN
-    QSettings reg("HKEY_CURRENT_USER\\Software\\JavaSoft\\Prefs\\ninjabrainbot", QSettings::NativeFormat);
-    reg.setValue("sensitivity", QString::number(nbSensitivity, 'g', 15));
-    reg.sync();
-#endif
-
-    QString settingsPath = QDir("tools").filePath("settings.json");
-    QFile sf(settingsPath);
-    if (sf.exists() && sf.open(QIODevice::ReadOnly)) {
-        auto doc = QJsonDocument::fromJson(sf.readAll());
-        sf.close();
-        auto obj = doc.object();
-        obj["sensitivity"] = nbSensitivity;
-        if (sf.open(QIODevice::WriteOnly)) {
-            sf.write(QJsonDocument(obj).toJson());
-            sf.close();
-        }
-    }
-
-    int pct = qRound(mcSens * 200.0);
-    m_statusLabel->setText(tr("Synced Ninjabrain Bot sensitivity: %1% (MC=%2)").arg(pct).arg(mcSens, 0, 'f', 4));
-}
-
+    if (m_inst && m_inst->settings()) {
+        auto s = m_inst->settings();
+        QString cmd = s->get("PreLaunchCommand").toString();
+        if (cmd.contains(nativePath)) {
+            QStringList parts = cmd.split(" && ", Qt::SkipEmptyParts);
+            QStringList kept;
+            for (const auto& p : parts) {
+                if (!p.contains(nativePath))
+                    kept.append(p);
+            }
+            s->set("PreLaunchCommand", kept.join(" && "));
+            if (kept.isEmpty())
 
