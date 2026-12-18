@@ -25,10 +25,12 @@ class ToolsPage : public QWidget, public BasePage {
     void refreshCatalog();
     void downloadSelected();
     void launchSelected();
+    void removeSelected();
     void syncSensitivityToNinjabrain();
     void openToolsFolder();
 
    private:
+    QString instanceToolsDir() const;
     void reloadInstalledList();
     double readMinecraftSensitivity() const;
 
@@ -37,6 +39,7 @@ class ToolsPage : public QWidget, public BasePage {
     QListWidget* m_installedList = nullptr;
     QPushButton* m_downloadBtn = nullptr;
     QPushButton* m_launchBtn = nullptr;
+    QPushButton* m_removeBtn = nullptr;
     QPushButton* m_syncBtn = nullptr;
     QCheckBox* m_autoSyncCheck = nullptr;
     QLabel* m_statusLabel = nullptr;
