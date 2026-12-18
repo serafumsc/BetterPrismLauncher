@@ -117,7 +117,7 @@ void ToolsPage::downloadSelected()
     if (!item)
         return;
 
-    auto obj = item->data(Qt::UserRole).toObject();
+    auto obj = item->data(Qt::UserRole).toJsonObject();
     QString url = obj["url"].toString();
     QString filename = obj["filename"].toString();
     if (url.isEmpty() || filename.isEmpty())
