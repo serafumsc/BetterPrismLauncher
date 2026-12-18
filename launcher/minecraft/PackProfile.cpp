@@ -1041,9 +1041,21 @@ std::optional<ModPlatform::ModLoaderTypes> PackProfile::getModLoaders()
 std::optional<ModPlatform::ModLoaderTypes> PackProfile::getSupportedModLoaders()
 {
     auto loadersOpt = getModLoaders();
-    if (!loadersOpt.has_value())
-        return loadersOpt;
-    auto loaders = loadersOpt.value();
+    ModPlatform::ModLoaderTypes loaders = loadersOpt.value_or(ModPlatform::ModLoaderTypes{});
+    for (auto c : d->components) {
+        if (!c->isEnabled())
+            continue;
+        const auto id = c->getID();
+        if (id == "com.cleanroommc.cleanroom") {
+            loaders |= ModPlatform::Forge;
+        } else if (id == "org.dimdev.rift" || id == "babric.bta") {
+            loaders |= ModPlatform::Fabric;
+        } else if (id == "net.fyberoptic.meddle" || id == "com.unascribed.nilloader" || id == "com.fox2code.foxloader") {
+            loaders |= ModPlatform::LiteLoader;
+        }
+    }
+    if (!loaders && !loadersOpt.has_value())
+        return std::nullopt;
     // TODO: remove this or add version condition once Quilt drops official Fabric support
     if (loaders & ModPlatform::Quilt)
         loaders |= ModPlatform::Fabric;
@@ -1056,8 +1068,18 @@ QList<ModPlatform::ModLoaderType> PackProfile::getModLoadersList()
 {
     QList<ModPlatform::ModLoaderType> result;
     for (auto c : d->components) {
-        if (c->isEnabled() && Component::KNOWN_MODLOADERS.contains(c->getID())) {
-            result.append(Component::KNOWN_MODLOADERS[c->getID()].type);
+        if (!c->isEnabled())
+            continue;
+        const auto id = c->getID();
+        if (Component::KNOWN_MODLOADERS.contains(id)) {
+            result.append(Component::KNOWN_MODLOADERS[id].type);
+        } else if (id == "com.cleanroommc.cleanroom" && !result.contains(ModPlatform::Forge)) {
+            result.append(ModPlatform::Forge);
+        } else if ((id == "org.dimdev.rift" || id == "babric.bta") && !result.contains(ModPlatform::Fabric)) {
+            result.append(ModPlatform::Fabric);
+        } else if ((id == "net.fyberoptic.meddle" || id == "com.unascribed.nilloader" || id == "com.fox2code.foxloader") &&
+                   !result.contains(ModPlatform::LiteLoader)) {
+            result.append(ModPlatform::LiteLoader);
         }
     }
 
@@ -1071,3 +1093,4 @@ QList<ModPlatform::ModLoaderType> PackProfile::getModLoadersList()
     }
     return result;
 }
+
