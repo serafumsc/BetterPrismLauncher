@@ -1,4 +1,4 @@
-#include "../../../ToolsPage.h"
+#include "../../../../ToolsPage.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QSplitter>
