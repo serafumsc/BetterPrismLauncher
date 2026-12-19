@@ -25,6 +25,28 @@
 #include "BuildConfig.h"
 #include "settings/SettingsObject.h"
 
+namespace {
+QString resolveJavaBinary(MinecraftInstance* inst)
+{
+    QString javaPath;
+    if (inst && inst->settings())
+        javaPath = inst->settings()->get("JavaPath").toString();
+    if (javaPath.isEmpty() && APPLICATION && APPLICATION->settings())
+        javaPath = APPLICATION->settings()->get("JavaPath").toString();
+
+    if (!javaPath.isEmpty()) {
+        QFileInfo fi(javaPath);
+        if (fi.exists()) {
+            QString javaw = fi.dir().filePath("javaw.exe");
+            if (QFile::exists(javaw))
+                return QDir::toNativeSeparators(javaw);
+            return QDir::toNativeSeparators(javaPath);
+        }
+    }
+    return "javaw";
+}
+}  // namespace
+
 ToolsPage::ToolsPage(MinecraftInstance* inst, QWidget* parent)
     : QWidget(parent), m_inst(inst)
 {
@@ -165,46 +187,60 @@ void ToolsPage::downloadSelected()
             f.close();
 
             QString nativePath = QDir::toNativeSeparators(destPath);
+            bool isToolscreen = filename.contains("toolscreen", Qt::CaseInsensitive);
+            QString javaBin = resolveJavaBinary(m_inst);
+
             QString preCmd;
-            if (filename.endsWith(".exe", Qt::CaseInsensitive)) {
-                preCmd = QString("cmd /c start \"\" \"%1\"").arg(nativePath);
-            } else if (filename.endsWith(".jar", Qt::CaseInsensitive)) {
-                preCmd = QString("cmd /c start \"\" javaw -jar \"%1\"").arg(nativePath);
+            if (!isToolscreen) {
+                if (filename.endsWith(".exe", Qt::CaseInsensitive)) {
+                    preCmd = QString("\"%1\"").arg(nativePath);
+                } else if (filename.endsWith(".jar", Qt::CaseInsensitive)) {
+                    preCmd = QString("\"%1\" -jar \"%2\"").arg(javaBin, nativePath);
+                }
             }
 
-            if (!preCmd.isEmpty() && m_inst && m_inst->settings()) {
-                QString lang = APPLICATION->settings()->get("Language").toString();
-                if (lang.isEmpty())
-                    lang = QLocale().name();
+            QString lang = APPLICATION->settings()->get("Language").toString();
+            if (lang.isEmpty())
+                lang = QLocale().name();
 
+            if (isToolscreen) {
+                QString title = tr("Run Toolscreen Installer");
+                QString text = tr("Toolscreen has been downloaded. Run its installer now to attach it to this Minecraft folder?\n\n%1").arg(nativePath);
+                if (lang.startsWith("ru", Qt::CaseInsensitive)) {
+                    title = QStringLiteral("Запуск установщика Toolscreen");
+                    text = QStringLiteral("Toolscreen скачан. Запустить его сейчас, чтобы установить в папку этого экземпляра Minecraft?\n\n%1").arg(nativePath);
+                }
+                if (QMessageBox::question(this, title, text, QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes) {
+                    if (filename.endsWith(".jar", Qt::CaseInsensitive)) {
+                        QProcess::startDetached(javaBin, {"-jar", destPath}, m_inst ? m_inst->gameRoot() : QString());
+                    } else {
+                        QProcess::startDetached(destPath, {}, m_inst ? m_inst->gameRoot() : QString());
+                    }
+                }
+            } else if (!preCmd.isEmpty() && m_inst && m_inst->settings()) {
                 QString title = tr("Auto-launch Tool");
-                QString text = tr("A pre-launch command will be added to this instance so \"%1\" starts automatically with the game:\n\n%2\n\nApply this command?").arg(toolName, preCmd);
-
+                QString text = tr("Add pre-launch command so \"%1\" starts automatically with the game?\n\n%2").arg(toolName, preCmd);
                 if (lang.startsWith("ru", Qt::CaseInsensitive)) {
                     title = QStringLiteral("Автозапуск утилиты");
-                    text = QStringLiteral("В настройки этого экземпляра будет добавлена предстартовая команда, чтобы «%1» автоматически включался вместе с игрой:\n\n%2\n\nДобавить эту команду? (Вы можете отказаться)").arg(toolName, preCmd);
-                } else if (lang.startsWith("uk", Qt::CaseInsensitive)) {
-                    title = QStringLiteral("Автозапуск утиліти");
-                    text = QStringLiteral("До налаштувань цього екземпляра буде додано передстартову команду, щоб «%1» автоматично вмикався разом із грою:\n\n%2\n\nДодати цю команду? (Ви можете відмовитися)").arg(toolName, preCmd);
-                } else if (lang.startsWith("be", Qt::CaseInsensitive)) {
-                    title = QStringLiteral("Аўтазапуск утыліты");
-                    text = QStringLiteral("У налады гэтага экзэмпляра будзе дададзена перадстартавая каманда, каб «%1» аўтаматычна ўключаўся разам з гульнёй:\n\n%2\n\nДадаць гэтую каманду? (Вы можаце адмовіцца)").arg(toolName, preCmd);
+                    text = QStringLiteral("Добавить предстартовую команду, чтобы «%1» автоматически запускался вместе с игрой?\n\n%2").arg(toolName, preCmd);
                 }
-
-                auto ans = QMessageBox::question(this, title, text, QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
-                if (ans == QMessageBox::Yes) {
+                if (QMessageBox::question(this, title, text, QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes) {
+                    if (filename.contains("ninjabrain", Qt::CaseInsensitive) && m_autoSyncCheck->isChecked()) {
+                        syncSensitivityToNinjabrain();
+                    }
                     auto s = m_inst->settings();
                     s->set("OverrideCommands", true);
                     QString existing = s->get("PreLaunchCommand").toString().trimmed();
                     if (existing.isEmpty()) {
                         s->set("PreLaunchCommand", preCmd);
-                    } else if (!existing.contains(preCmd)) {
+                    } else if (!existing.contains(nativePath)) {
                         s->set("PreLaunchCommand", existing + " && " + preCmd);
                     }
                 }
             }
 
-            m_statusLabel->setText(tr("Installed: %1").arg(filename));
+
+                 m_statusLabel->setText(tr("Installed: %1").arg(filename));
             reloadInstalledList();
         }
     });
@@ -244,8 +280,6 @@ void ToolsPage::removeSelected()
             }
             s->set("PreLaunchCommand", kept.join(" && "));
             if (kept.isEmpty())
-
-            if (kept.isEmpty())
                 s->set("OverrideCommands", false);
         }
     }
@@ -265,10 +299,11 @@ void ToolsPage::launchSelected()
         syncSensitivityToNinjabrain();
     }
 
+    QString workDir = m_inst ? m_inst->gameRoot() : QString();
     if (path.endsWith(".jar", Qt::CaseInsensitive)) {
-        QProcess::startDetached("javaw", {"-jar", path});
+        QProcess::startDetached(resolveJavaBinary(m_inst), {"-jar", path}, workDir);
     } else if (path.endsWith(".exe", Qt::CaseInsensitive)) {
-        QProcess::startDetached(path, {});
+        QProcess::startDetached(path, {}, workDir);
     } else {
         QDesktopServices::openUrl(QUrl::fromLocalFile(path));
     }
