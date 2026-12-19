@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QDirIterator>
 #include <QTextStream>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -26,24 +27,77 @@
 #include "settings/SettingsObject.h"
 
 namespace {
-QString resolveJavaBinary(MinecraftInstance* inst)
+QString findLauncherJava21(MinecraftInstance* inst)
 {
-    QString javaPath;
+    QStringList candidates;
     if (inst && inst->settings())
-        javaPath = inst->settings()->get("JavaPath").toString();
-    if (javaPath.isEmpty() && APPLICATION && APPLICATION->settings())
-        javaPath = APPLICATION->settings()->get("JavaPath").toString();
+        candidates << inst->settings()->get("JavaPath").toString();
+    if (APPLICATION && APPLICATION->settings())
+        candidates << APPLICATION->settings()->get("JavaPath").toString();
 
-    if (!javaPath.isEmpty()) {
-        QFileInfo fi(javaPath);
-        if (fi.exists()) {
+    for (const auto& c : candidates) {
+        if (!c.isEmpty() && QFile::exists(c)) {
+            QFileInfo fi(c);
             QString javaw = fi.dir().filePath("javaw.exe");
-            if (QFile::exists(javaw))
-                return QDir::toNativeSeparators(javaw);
-            return QDir::toNativeSeparators(javaPath);
+            return QFile::exists(javaw) ? QDir::toNativeSeparators(javaw) : QDir::toNativeSeparators(c);
         }
     }
-    return "javaw";
+
+    QStringList searchDirs = {
+        QDir::current().filePath("java"),
+        QDir::current().filePath("tools/java"),
+        QCoreApplication::applicationDirPath() + "/java",
+        QCoreApplication::applicationDirPath() + "/tools/java"
+    };
+
+    for (const auto& base : searchDirs) {
+        if (!QDir(base).exists())
+            continue;
+        QDirIterator it(base, {"javaw.exe"}, QDir::Files, QDirIterator::Subdirectories);
+        QString fallback;
+        while (it.hasNext()) {
+            QString found = QDir::toNativeSeparators(it.next());
+            if (found.contains("21") || found.contains("17"))
+                return found;
+            fallback = found;
+        }
+        if (!fallback.isEmpty())
+            return fallback;
+    }
+
+    return QString();
+}
+
+void getLocalizedJavaWarning(const QString& lang, QString& title, QString& text)
+{
+    if (lang.startsWith("ru", Qt::CaseInsensitive)) {
+        title = QStringLiteral("Смена версии Java");
+        text = QStringLiteral("Для работы этой утилиты требуется Java 21. Используемая версия Java будет изменена (загрузится портативная Java 21).\n\nПродолжить?");
+    } else if (lang.startsWith("uk", Qt::CaseInsensitive)) {
+        title = QStringLiteral("Зміна версії Java");
+        text = QStringLiteral("Для роботи цієї утиліти потрібна Java 21. Використовувана версія Java буде змінена (завантажиться портативна Java 21).\n\nПродовжити?");
+    } else if (lang.startsWith("be", Qt::CaseInsensitive)) {
+        title = QStringLiteral("Змена версіі Java");
+        text = QStringLiteral("Для працы гэтай утыліты патрэбна Java 21. Выкарыстоўваемая версія Java будзе зменена (спампуецца партатыўная Java 21).\n\nПрацягнуць?");
+    } else if (lang.startsWith("es", Qt::CaseInsensitive)) {
+        title = QStringLiteral("Cambio de versión de Java");
+        text = QStringLiteral("Esta herramienta requiere Java 21. Se cambiará la versión de Java utilizada (se descargará Java 21 portátil).\n\n¿Continuar?");
+    } else if (lang.startsWith("de", Qt::CaseInsensitive)) {
+        title = QStringLiteral("Java-Version ändern");
+        text = QStringLiteral("Dieses Tool benötigt Java 21. Die verwendete Java-Version wird geändert (portables Java 21 wird heruntergeladen).\n\nFortfahren?");
+    } else if (lang.startsWith("fr", Qt::CaseInsensitive)) {
+        title = QStringLiteral("Changement de version Java");
+        text = QStringLiteral("Cet outil nécessite Java 21. La version de Java utilisée va être modifiée (Java 21 portable sera téléchargé).\n\nContinuer ?");
+    } else if (lang.startsWith("pt", Qt::CaseInsensitive)) {
+        title = QStringLiteral("Alteração da versão do Java");
+        text = QStringLiteral("Esta ferramenta requer Java 21. A versão do Java utilizada será alterada (o Java 21 portátil será baixado).\n\nContinuar?");
+    } else if (lang.startsWith("zh", Qt::CaseInsensitive)) {
+        title = QStringLiteral("更改 Java 版本");
+        text = QStringLiteral("此工具需要 Java 21。所使用的 Java 版本将会更改（将下载便携版 Java 21）。\n\n是否继续？");
+    } else {
+        title = QObject::tr("Java Version Change");
+        text = QObject::tr("This tool requires Java 21. The Java version used will be changed (portable Java 21 will be downloaded).\n\nProceed?");
+    }
 }
 }  // namespace
 
@@ -145,7 +199,6 @@ void ToolsPage::refreshCatalog()
         m_statusLabel->setText(tr("Loaded %1 tools").arg(m_catalogData.size()));
     });
 }
-
 void ToolsPage::downloadSelected()
 {
     auto* item = m_catalogList->currentItem();
@@ -159,6 +212,50 @@ void ToolsPage::downloadSelected()
     if (url.isEmpty() || filename.isEmpty())
         return;
 
+    QString lang = APPLICATION->settings()->get("Language").toString();
+    if (lang.isEmpty())
+        lang = QLocale().name();
+
+    if (filename.endsWith(".jar", Qt::CaseInsensitive) && findLauncherJava21(m_inst).isEmpty()) {
+        QString jTitle, jText;
+        getLocalizedJavaWarning(lang, jTitle, jText);
+
+        if (QMessageBox::question(this, jTitle, jText, QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) != QMessageBox::Yes) {
+            return;
+        }
+
+        m_downloadBtn->setEnabled(false);
+        m_statusLabel->setText(tr("Downloading portable Java 21 JRE..."));
+        QString jreDir = QDir::current().filePath("tools/java");
+        QDir().mkpath(jreDir);
+        QString zipPath = QDir(jreDir).filePath("jre21.zip");
+
+        auto* jNam = new QNetworkAccessManager(this);
+        QString apiUrl = QString("https://adoptium.net");
+        QNetworkRequest jReq{QUrl(apiUrl)};
+        jReq.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+        auto* jReply = jNam->get(jReq);
+        connect(jReply, &QNetworkReply::finished, this, [this, jReply, jNam, zipPath, jreDir]() {
+            jReply->deleteLater();
+            jNam->deleteLater();
+            m_downloadBtn->setEnabled(true);
+            if (jReply->error() == QNetworkReply::NoError) {
+                QFile jf(zipPath);
+                if (jf.open(QIODevice::WriteOnly)) {
+                    jf.write(jReply->readAll());
+                    jf.close();
+                    QProcess::execute("powershell", {"-NoProfile", "-Command", QString("Expand-Archive -Force '%1' '%2'").arg(zipPath, jreDir)});
+                    QFile::remove(zipPath);
+                    m_statusLabel->setText(tr("Java 21 installed! Downloading tool..."));
+                    downloadSelected();
+                    return;
+                }
+            }
+            m_statusLabel->setText(tr("Failed to auto-download Java 21: %1").arg(jReply->errorString()));
+        });
+        return;
+    }
+
     QString toolsPath = instanceToolsDir();
     QDir().mkpath(toolsPath);
     QString destPath = QDir(toolsPath).filePath(filename);
@@ -171,7 +268,7 @@ void ToolsPage::downloadSelected()
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 
     auto* reply = nam->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, nam, destPath, filename, toolName]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, nam, destPath, filename, toolName, lang]() {
         reply->deleteLater();
         nam->deleteLater();
         m_downloadBtn->setEnabled(true);
@@ -188,20 +285,18 @@ void ToolsPage::downloadSelected()
 
             QString nativePath = QDir::toNativeSeparators(destPath);
             bool isToolscreen = filename.contains("toolscreen", Qt::CaseInsensitive);
-            QString javaBin = resolveJavaBinary(m_inst);
+            QString javaBin = findLauncherJava21(m_inst);
+            if (javaBin.isEmpty())
+                javaBin = "javaw";
 
             QString preCmd;
             if (!isToolscreen) {
                 if (filename.endsWith(".exe", Qt::CaseInsensitive)) {
-                    preCmd = QString("\"%1\"").arg(nativePath);
+                    preCmd = "cmd /c start " + QString(QChar(34)) + QString(QChar(34)) + " " + QString(QChar(34)) + nativePath + QString(QChar(34));
                 } else if (filename.endsWith(".jar", Qt::CaseInsensitive)) {
-                    preCmd = QString("\"%1\" -jar \"%2\"").arg(javaBin, nativePath);
+                    preCmd = "cmd /c start " + QString(QChar(34)) + QString(QChar(34)) + " " + QString(QChar(34)) + javaBin + QString(QChar(34)) + " -jar " + QString(QChar(34)) + nativePath + QString(QChar(34));
                 }
             }
-
-            QString lang = APPLICATION->settings()->get("Language").toString();
-            if (lang.isEmpty())
-                lang = QLocale().name();
 
             if (isToolscreen) {
                 QString title = tr("Run Toolscreen Installer");
@@ -239,13 +334,11 @@ void ToolsPage::downloadSelected()
                 }
             }
 
-
-                 m_statusLabel->setText(tr("Installed: %1").arg(filename));
+            m_statusLabel->setText(tr("Installed: %1").arg(filename));
             reloadInstalledList();
         }
     });
 }
-
 void ToolsPage::reloadInstalledList()
 {
     m_installedList->clear();
@@ -299,9 +392,13 @@ void ToolsPage::launchSelected()
         syncSensitivityToNinjabrain();
     }
 
+    QString javaBin = findLauncherJava21(m_inst);
+    if (javaBin.isEmpty())
+        javaBin = "javaw";
+
     QString workDir = m_inst ? m_inst->gameRoot() : QString();
     if (path.endsWith(".jar", Qt::CaseInsensitive)) {
-        QProcess::startDetached(resolveJavaBinary(m_inst), {"-jar", path}, workDir);
+        QProcess::startDetached(javaBin, {"-jar", path}, workDir);
     } else if (path.endsWith(".exe", Qt::CaseInsensitive)) {
         QProcess::startDetached(path, {}, workDir);
     } else {
@@ -371,4 +468,6 @@ void ToolsPage::syncSensitivityToNinjabrain()
     int pct = qRound(mcSens * 200.0);
     m_statusLabel->setText(tr("Synced Ninjabrain Bot sensitivity: %1% (MC=%2)").arg(pct).arg(mcSens, 0, 'f', 4));
 }
+
+
 
