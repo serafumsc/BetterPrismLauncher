@@ -195,9 +195,11 @@ void ToolsPage::refreshCatalog()
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     connect(reply, &QNetworkReply::finished, this, [this, reply, nam]() {
         
-        if (reply->error() != QNetworkReply::NoError) {
-            m_statusLabel->setText(tr("Catalog error: %1").arg(reply->errorString()));
-                    m_catalogList->clear();
+             if (reply->error() != QNetworkReply::NoError) {
+         m_statusLabel->setText(tr("Catalog error: %1").arg(reply->errorString()));
+         return;
+     }
+     m_catalogList->clear();
         QString mcVer = (m_inst && m_inst->getPackProfile()) ? m_inst->getPackProfile()->getComponentVersion("net.minecraft") : QString();
         int javaVer = (m_inst && m_inst->settings()) ? m_inst->settings()->get("JavaVersion").toInt() : 0;
 
