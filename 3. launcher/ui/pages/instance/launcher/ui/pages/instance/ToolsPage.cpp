@@ -227,9 +227,10 @@ void ToolsPage::refreshCatalog()
         }
         for (auto* it : compatItems) m_catalogList->addItem(it);
         for (auto* it : otherItems) m_catalogList->addItem(it);
-        m_statusLabel->setText(tr("Loaded %1 tools").arg(m_catalogData.size()));
-
+                m_statusLabel->setText(tr("Loaded %1 tools").arg(m_catalogData.size()));
+    });
 }
+
 void ToolsPage::downloadSelected()
 {
     auto* item = m_catalogList->currentItem();
