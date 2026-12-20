@@ -11,6 +11,8 @@
 #include <QTextStream>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
+#include "minecraft/PackProfile.h"
 #include <QSettings>
 #include <QProcess>
 #include <QDesktopServices>
@@ -27,6 +29,29 @@
 #include "settings/SettingsObject.h"
 
 namespace {
+QString findLauncherJava21(MinecraftInstance* inst);
+QString findLauncherJavaForVersion(MinecraftInstance* inst, int minJava)
+{
+    if (minJava <= 0 || minJava >= 17)
+        return findLauncherJava21(inst);
+
+    QStringList searchDirs = {
+        QDir::current().filePath("java"),
+        QDir::current().filePath("tools/java"),
+        QCoreApplication::applicationDirPath() + "/java",
+        QCoreApplication::applicationDirPath() + "/tools/java"
+    };
+    for (const auto& base : searchDirs) {
+        if (!QDir(base).exists()) continue;
+        QDirIterator it(base, {"javaw.exe"}, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            QString found = QDir::toNativeSeparators(it.next());
+            if (found.contains("1.8") || found.contains("jre8") || found.contains("jdk8") || found.contains("java-8"))
+                return found;
+        }
+    }
+    return findLauncherJava21(inst);
+}
 QString findLauncherJava21(MinecraftInstance* inst)
 {
     QStringList candidates;
@@ -160,44 +185,45 @@ ToolsPage::ToolsPage(MinecraftInstance* inst, QWidget* parent)
     refreshCatalog();
 }
 
-QString ToolsPage::instanceToolsDir() const
-{
-    if (m_inst)
-        return QDir(m_inst->instanceRoot()).filePath("tools");
-    return QDir::current().filePath("tools");
-}
-
-void ToolsPage::refreshCatalog()
-{
-    m_statusLabel->setText(tr("Fetching tools catalog..."));
-    auto* nam = new QNetworkAccessManager(this);
-    QString baseUrl = BuildConfig.META_URL;
-    if (!baseUrl.endsWith('/'))
-        baseUrl += '/';
-    QNetworkRequest req(QUrl(baseUrl + "tools/index.json"));
-    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-
+Qint minJava = obj["minJava"].toInt();
     auto* reply = nam->get(req);
     connect(reply, &QNetworkReply::finished, this, [this, reply, nam]() {
         reply->deleteLater();
         nam->deleteLater();
         if (reply->error() != QNetworkReply::NoError) {
             m_statusLabel->setText(tr("Catalog error: %1").arg(reply->errorString()));
-            return;
-        }
-        auto doc = QJsonDocument::fromJson(reply->readAll());
-        m_catalogData = doc.object().value("tools").toArray();
-        m_catalogList->clear();
+                    m_catalogList->clear();
+        QString mcVer = (m_inst && m_inst->getPackProfile()) ? m_inst->getPackProfile()->getComponentVersion("net.minecraft") : QString();
+        int javaVer = (m_inst && m_inst->settings()) ? m_inst->settings()->get("JavaVersion").toInt() : 0;
+
+        QList<QListWidgetItem*> compatItems, otherItems;
         for (const auto& val : m_catalogData) {
             auto obj = val.toObject();
+            QJsonArray mcList = obj["mcVersions"].toArray();
+            int minJ = obj["minJava"].toInt();
+            bool mcOk = mcList.isEmpty();
+            for (const auto& v : mcList) {
+                if (mcVer.startsWith(v.toString(), Qt::CaseInsensitive)) { mcOk = true; break; }
+            }
+            bool javaOk = (minJ == 0 || javaVer == 0 || javaVer >= minJ);
+            bool isCompat = (mcOk && javaOk);
+
+            QString badge = isCompat ? QString("★ [%1] ").arg(mcVer.isEmpty() ? "OK" : mcVer) : QString("[Другая версия] ");
             auto* item = new QListWidgetItem(
-                QString("%1 (%2)\n%3").arg(obj["name"].toString(), obj["version"].toString(), obj["description"].toString()),
-                m_catalogList
+                QString("%1%2 (%3)\n%4").arg(badge, obj["name"].toString(), obj["version"].toString(), obj["description"].toString())
             );
             item->setData(Qt::UserRole, obj);
+            if (isCompat) {
+                item->setForeground(QColor("#7ee787"));
+                compatItems.append(item);
+            } else {
+                otherItems.append(item);
+            }
         }
+        for (auto* it : compatItems) m_catalogList->addItem(it);
+        for (auto* it : otherItems) m_catalogList->addItem(it);
         m_statusLabel->setText(tr("Loaded %1 tools").arg(m_catalogData.size()));
-    });
+
 }
 void ToolsPage::downloadSelected()
 {
@@ -216,7 +242,11 @@ void ToolsPage::downloadSelected()
     if (lang.isEmpty())
         lang = QLocale().name();
 
-    if (filename.endsWith(".jar", Qt::CaseInsensitive) && findLauncherJava21(m_inst).isEmpty()) {
+    int minJava = obj["minJava"].toInt();
+if (minJava == 0 && filename.endsWith(".jar", Qt::CaseInsensitive))
+    minJava = 17;
+if (filename.endsWith(".jar", Qt::CaseInsensitive) && minJava >= 17 && findLauncherJava21(m_inst).isEmpty()) {
+
         QString jTitle, jText;
         getLocalizedJavaWarning(lang, jTitle, jText);
 
@@ -392,7 +422,8 @@ void ToolsPage::launchSelected()
         syncSensitivityToNinjabrain();
     }
 
-    QString javaBin = findLauncherJava21(m_inst);
+    int reqJava = (path.contains("retrowrapper", Qt::CaseInsensitive) || path.contains("1.4.2")) ? 8 : 17;
+QString javaBin = findLauncherJavaForVersion(m_inst, reqJava);
     if (javaBin.isEmpty())
         javaBin = "javaw";
 
@@ -471,3 +502,5 @@ void ToolsPage::syncSensitivityToNinjabrain()
 
 
 
+
+        
