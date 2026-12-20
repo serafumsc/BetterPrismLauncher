@@ -184,12 +184,17 @@ ToolsPage::ToolsPage(MinecraftInstance* inst, QWidget* parent)
     reloadInstalledList();
     refreshCatalog();
 }
-
-Qint minJava = obj["minJava"].toInt();
-    auto* reply = nam->get(req);
+void ToolsPage::refreshCatalog()
+{
+    m_statusLabel->setText(tr("Fetching tools catalog..."));
+    auto* nam = new QNetworkAccessManager(this);
+    QString baseUrl = BuildConfig.META_URL;
+    if (!baseUrl.endsWith('/'))
+        baseUrl += '/';
+    QNetworkRequest req(QUrl(baseUrl + "tools/index.json"));
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     connect(reply, &QNetworkReply::finished, this, [this, reply, nam]() {
-        reply->deleteLater();
-        nam->deleteLater();
+        
         if (reply->error() != QNetworkReply::NoError) {
             m_statusLabel->setText(tr("Catalog error: %1").arg(reply->errorString()));
                     m_catalogList->clear();
@@ -298,7 +303,7 @@ if (filename.endsWith(".jar", Qt::CaseInsensitive) && minJava >= 17 && findLaunc
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 
     auto* reply = nam->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, nam, destPath, filename, toolName, lang]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, nam, destPath, filename, toolName, lang, minJava]() {
         reply->deleteLater();
         nam->deleteLater();
         m_downloadBtn->setEnabled(true);
@@ -315,7 +320,7 @@ if (filename.endsWith(".jar", Qt::CaseInsensitive) && minJava >= 17 && findLaunc
 
             QString nativePath = QDir::toNativeSeparators(destPath);
             bool isToolscreen = filename.contains("toolscreen", Qt::CaseInsensitive);
-            QString javaBin = findLauncherJava21(m_inst);
+            QString javaBin = findLauncherJavaForVersion(m_inst, minJava);
             if (javaBin.isEmpty())
                 javaBin = "javaw";
 
@@ -503,4 +508,18 @@ void ToolsPage::syncSensitivityToNinjabrain()
 
 
 
+        
+
+
+
+
+
+
+
+
+
+
+
+
+        
         
