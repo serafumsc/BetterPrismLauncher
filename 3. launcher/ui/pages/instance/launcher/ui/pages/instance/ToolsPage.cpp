@@ -342,7 +342,7 @@ if (filename.endsWith(".jar", Qt::CaseInsensitive) && minJava >= 17 && findLaunc
             m_inst->settings()->set("OverrideCommands", true);
             m_inst->settings()->set("PreLaunchCommand", QString("\"$INST_JAVA\" -jar \"$INST_DIR/%1\"").arg(filename));
             if (!javaBin.isEmpty())
-                QProcess::startDetached(javaBin, {"-jar", rootJar});
+            QProcess::startDetached(javaBin, QStringList() << "-jar" << rootJar, m_inst->instanceRoot());
         }
 
             if (javaBin.isEmpty())
