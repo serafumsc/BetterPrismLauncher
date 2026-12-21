@@ -184,6 +184,12 @@ ToolsPage::ToolsPage(MinecraftInstance* inst, QWidget* parent)
     reloadInstalledList();
     refreshCatalog();
 }
+QString ToolsPage::instanceToolsDir() const
+{
+    QString dir = QDir(m_inst->instanceRoot()).filePath("tools");
+    QDir().mkpath(dir);
+    return dir;
+}
 void ToolsPage::refreshCatalog()
 {
     m_statusLabel->setText(tr("Fetching tools catalog..."));
