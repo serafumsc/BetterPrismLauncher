@@ -1,4 +1,4 @@
-#include "ToolsPage.h"
+#include "ui/pages/instance/ToolsPage.h"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
