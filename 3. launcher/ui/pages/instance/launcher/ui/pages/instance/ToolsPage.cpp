@@ -207,6 +207,8 @@ void ToolsPage::refreshCatalog()
             m_statusLabel->setText(tr("Catalog error: %1").arg(reply->errorString()));
             return;
         }
+                auto doc = QJsonDocument::fromJson(reply->readAll());
+        m_catalogData = doc.object()["tools"].toArray();
         m_catalogList->clear();
 QString mcVer = (m_inst && m_inst->getPackProfile()) ? m_inst->getPackProfile()->getComponentVersion("net.minecraft") : QString();
         int javaVer = (m_inst && m_inst->settings()) ? m_inst->settings()->get("JavaVersion").toInt() : 0;
