@@ -1,7 +1,13 @@
 #if __has_include("ToolsPage.h")
 #include "ToolsPage.h"
-#else
+#elif __has_include("../ToolsPage.h")
+#include "../ToolsPage.h"
+#elif __has_include("../../ToolsPage.h")
 #include "../../ToolsPage.h"
+#elif __has_include("../../../ToolsPage.h")
+#include "../../../ToolsPage.h"
+#else
+#include "../../../../ToolsPage.h"
 #endif
 
 #include <QVBoxLayout>
