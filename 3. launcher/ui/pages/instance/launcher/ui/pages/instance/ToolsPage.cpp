@@ -191,18 +191,19 @@ void ToolsPage::refreshCatalog()
     QString baseUrl = BuildConfig.META_URL;
     if (!baseUrl.endsWith('/'))
         baseUrl += '/';
-    QNetworkRequest req(QUrl(baseUrl + "tools/index.json"));
+       QNetworkRequest req(QUrl(baseUrl + "tools/index.json"));
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    auto* reply = nam->get(req);
     connect(reply, &QNetworkReply::finished, this, [this, reply, nam]() {
-        
-             if (reply->error() != QNetworkReply::NoError) {
-         m_statusLabel->setText(tr("Catalog error: %1").arg(reply->errorString()));
-         return;
-     }
-     m_catalogList->clear();
-        QString mcVer = (m_inst && m_inst->getPackProfile()) ? m_inst->getPackProfile()->getComponentVersion("net.minecraft") : QString();
+        reply->deleteLater();
+        nam->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            m_statusLabel->setText(tr("Catalog error: %1").arg(reply->errorString()));
+            return;
+        }
+        m_catalogList->clear();
+QString mcVer = (m_inst && m_inst->getPackProfile()) ? m_inst->getPackProfile()->getComponentVersion("net.minecraft") : QString()
         int javaVer = (m_inst && m_inst->settings()) ? m_inst->settings()->get("JavaVersion").toInt() : 0;
-
         QList<QListWidgetItem*> compatItems, otherItems;
         for (const auto& val : m_catalogData) {
             auto obj = val.toObject();
