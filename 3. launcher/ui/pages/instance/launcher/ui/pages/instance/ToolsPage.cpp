@@ -1,4 +1,8 @@
-#include "launcher/ui/pages/instance/ToolsPage.h"
+#if __has_include("ToolsPage.h")
+#include "ToolsPage.h"
+#else
+#include "../../ToolsPage.h"
+#endif
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
