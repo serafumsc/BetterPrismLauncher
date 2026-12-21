@@ -6,6 +6,7 @@
 #include <QLabel>
 #include <QCheckBox>
 #include <QJsonArray>
+#include "Application.h"
 #include "minecraft/MinecraftInstance.h"
 #include "ui/pages/BasePage.h"
 
