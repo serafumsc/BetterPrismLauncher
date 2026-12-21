@@ -395,7 +395,7 @@ void ToolsPage::openToolsFolder()
     QDir().mkpath(toolsPath);
     QDesktopServices::openUrl(QUrl::fromLocalFile(QDir(toolsPath).absolutePath()));
 }
-
+double ToolsPage::readMinecraftSensitivity() const
 {
     QString optPath = QDir(m_inst->gameRoot()).filePath("options.txt");
     QFile f(optPath);
