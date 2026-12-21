@@ -381,9 +381,9 @@ void ToolsPage::launchSelected()
         if (javaBin.isEmpty())
             javaBin = "javaw";
         QString workDir = m_inst ? m_inst->gameRoot() : QString();
-        QProcess::startDetached(javaBin, {"-jar", path}, workDir);
-    } else if (path.endsWith(".exe", Qt::CaseInsensitive)) {
-        QProcess::startDetached(path, {}, workDir);
+                QProcess::startDetached(javaBin, {"-jar", path}, workDir);
+           } else if (path.endsWith(".exe", Qt::CaseInsensitive)) {
+        QProcess::startDetached(path, {}, QString());
     } else {
         QDesktopServices::openUrl(QUrl::fromLocalFile(path));
     }
@@ -393,10 +393,9 @@ void ToolsPage::openToolsFolder()
 {
     QString toolsPath = instanceToolsDir();
     QDir().mkpath(toolsPath);
-    DesktopServices::openUrl(QUrl::fromLocalFile(QDir(toolsPath).absolutePath()));
+    QDesktopServices::openUrl(QUrl::fromLocalFile(QDir(toolsPath).absolutePath()));
 }
 
-double ToolsPage::readMinecraftSensitivity() const
 {
     QString optPath = QDir(m_inst->gameRoot()).filePath("options.txt");
     QFile f(optPath);
