@@ -300,18 +300,31 @@ void ToolsPage::downloadSelected()
         bool isToolscreen = filename.contains("toolscreen", Qt::CaseInsensitive);
         QString javaBin = findLauncherJavaForVersion(m_inst, minJava);
 
+                bool isMCEdit = filename.contains("mcedit", Qt::CaseInsensitive);
+        bool isAmulet = filename.contains("amulet", Qt::CaseInsensitive);
+
         if (isToolscreen && m_inst && m_inst->settings()) {
             QString rootJar = QDir(m_inst->instanceRoot()).filePath(filename);
             QFile::remove(rootJar);
             QFile::copy(destPath, rootJar);
             auto s = m_inst->settings();
             s->set("OverrideCommands", true);
-            s->set("PreLaunchCommand", QString("\"$INST_JAVA\" -jar \"$INST_DIR/%1\"").arg(filename));
+            s->set("PreLaunchCommand", QStringLiteral("\"$INST_JAVA\" -jar \"$INST_DIR/Toolscreen.jar\""));
             if (!javaBin.isEmpty())
                 QProcess::startDetached(javaBin, {"-jar", rootJar}, m_inst->instanceRoot());
+        } else if ((isMCEdit || isAmulet) && filename.endsWith(".zip", Qt::CaseInsensitive)) {
+            QString extractDir = QDir(instanceToolsDir()).filePath(isMCEdit ? "MCEdit" : "Amulet");
+            QDir().mkpath(extractDir);
+            QString psCmd = QString("Expand-Archive -Force -LiteralPath '%1' -DestinationPath '%2'")
+                                .arg(nativePath, QDir::toNativeSeparators(extractDir));
+            QProcess::execute("powershell", QStringList() << "-NoProfile" << "-Command" << psCmd);
+            if (isMCEdit && APPLICATION && APPLICATION->settings()) {
+                QDirIterator it(extractDir, QStringList() << "mcedit.exe" << "mcedit2.exe", QDir::Files, QDirIterator::Subdirectories);
+                if (it.hasNext())
+                    APPLICATION->settings()->set("MCEditPath", it.next());
+            }
         }
-
-        if (javaBin.isEmpty())
+        
             javaBin = "javaw";
 
         QString preCmd;
