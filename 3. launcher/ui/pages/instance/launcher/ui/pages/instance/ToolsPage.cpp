@@ -202,7 +202,7 @@ void ToolsPage::refreshCatalog()
             return;
         }
         m_catalogList->clear();
-QString mcVer = (m_inst && m_inst->getPackProfile()) ? m_inst->getPackProfile()->getComponentVersion("net.minecraft") : QString()
+QString mcVer = (m_inst && m_inst->getPackProfile()) ? m_inst->getPackProfile()->getComponentVersion("net.minecraft") : QString();
         int javaVer = (m_inst && m_inst->settings()) ? m_inst->settings()->get("JavaVersion").toInt() : 0;
         QList<QListWidgetItem*> compatItems, otherItems;
         for (const auto& val : m_catalogData) {
