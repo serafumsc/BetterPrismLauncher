@@ -6,7 +6,7 @@
 #include <QLabel>
 #include <QCheckBox>
 #include <QJsonArray>
-#include "Application.h"
+#include <QIcon>
 #include "minecraft/MinecraftInstance.h"
 #include "ui/pages/BasePage.h"
 
@@ -17,7 +17,7 @@ public:
     ~ToolsPage() override = default;
 
     QString displayName() const override { return tr("Tools"); }
-    QIcon icon() const override { return APPLICATION->getThemedIcon("settings"); }
+    QIcon icon() const override { return QIcon::fromTheme("settings"); }
     QString id() const override { return "tools"; }
 
 private slots:
