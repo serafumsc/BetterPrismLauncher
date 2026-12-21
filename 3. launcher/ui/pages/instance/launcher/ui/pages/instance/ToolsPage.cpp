@@ -357,21 +357,7 @@ if (filename.endsWith(".jar", Qt::CaseInsensitive) && minJava >= 17 && findLaunc
                 }
             }
 
-            if (isToolscreen) {
-                QString title = tr("Run Toolscreen Installer");
-                QString text = tr("Toolscreen has been downloaded. Run its installer now to attach it to this Minecraft folder?\n\n%1").arg(nativePath);
-                if (lang.startsWith("ru", Qt::CaseInsensitive)) {
-                    title = QStringLiteral("Запуск установщика Toolscreen");
-                    text = QStringLiteral("Toolscreen скачан. Запустить его сейчас, чтобы установить в папку этого экземпляра Minecraft?\n\n%1").arg(nativePath);
-                }
-                if (QMessageBox::question(this, title, text, QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes) {
-                    if (filename.endsWith(".jar", Qt::CaseInsensitive)) {
-                        QProcess::startDetached(javaBin, {"-jar", destPath}, m_inst ? m_inst->gameRoot() : QString());
-                    } else {
-                        QProcess::startDetached(destPath, {}, m_inst ? m_inst->gameRoot() : QString());
-                    }
-                }
-            } else if (!preCmd.isEmpty() && m_inst && m_inst->settings()) {
+                 if (!isToolscreen && !preCmd.isEmpty() && m_inst && m_inst->settings()) {
                 QString title = tr("Auto-launch Tool");
                 QString text = tr("Add pre-launch command so \"%1\" starts automatically with the game?\n\n%2").arg(toolName, preCmd);
                 if (lang.startsWith("ru", Qt::CaseInsensitive)) {
