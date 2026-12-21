@@ -329,10 +329,22 @@ if (filename.endsWith(".jar", Qt::CaseInsensitive) && minJava >= 17 && findLaunc
         if (f.open(QIODevice::WriteOnly)) {
             f.write(reply->readAll());
             f.close();
+        }
 
-            QString nativePath = QDir::toNativeSeparators(destPath);
-            bool isToolscreen = filename.contains("toolscreen", Qt::CaseInsensitive);
-            QString javaBin = findLauncherJavaForVersion(m_inst, minJava);
+        QString nativePath = QDir::toNativeSeparators(destPath);
+        bool isToolscreen = filename.contains("toolscreen", Qt::CaseInsensitive);
+        QString javaBin = findLauncherJavaForVersion(m_inst, minJava);
+
+        if (isToolscreen) {
+            QString rootJar = QDir(m_inst->instanceRoot()).filePath(filename);
+            QFile::remove(rootJar);
+            QFile::copy(destPath, rootJar);
+            m_inst->settings()->set("OverrideCommands", true);
+            m_inst->settings()->set("PreLaunchCommand", QString("\"$INST_JAVA\" -jar \"$INST_DIR/%1\"").arg(filename));
+            if (!javaBin.isEmpty())
+                QProcess::startDetached(javaBin, {"-jar", rootJar});
+        }
+
             if (javaBin.isEmpty())
                 javaBin = "javaw";
 
