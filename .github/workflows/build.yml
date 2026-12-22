@@ -133,6 +133,11 @@ jobs:
         with:
           submodules: true
 
+      - name: Run tests
+        continue-on-error: true
+        run: |
+          ctest --preset "$CMAKE_PRESET" --build-config "$BUILD_TYPE"
+
       - name: Setup dependencies
         id: setup-dependencies
         uses: ./.github/actions/setup-dependencies
@@ -216,4 +221,5 @@ jobs:
           azure-subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Auto-translate custom pages
         run: python3 .github/scripts/auto_translate.py
+
 
