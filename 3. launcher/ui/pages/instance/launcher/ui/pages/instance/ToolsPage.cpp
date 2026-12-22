@@ -208,12 +208,14 @@ void ToolsPage::refreshCatalog()
             return;
         }
         auto doc = QJsonDocument::fromJson(reply->readAll());
-        m_catalogData = doc.object()["tools"].toArray();
+        QJsonArray rawArr = doc.object()["tools"].toArray();
         m_catalogList->clear();
         QString mcVer = (m_inst && m_inst->getPackProfile()) ? m_inst->getPackProfile()->getComponentVersion("net.minecraft") : QString();
         int javaVer = (m_inst && m_inst->settings()) ? m_inst->settings()->get("JavaVersion").toInt() : 0;
+        QJsonArray sortedArr;
         QList<QListWidgetItem*> compatItems, otherItems;
-        for (const auto& val : m_catalogData) {
+        QJsonArray compatObjs, otherObjs;
+        for (const auto& val : rawArr) {
             auto obj = val.toObject();
             QString name = obj["name"].toString();
             QString ver = obj["version"].toString();
@@ -230,17 +232,27 @@ void ToolsPage::refreshCatalog()
             bool javaOk = (minJava <= 0 || javaVer == 0 || javaVer >= minJava);
             bool isCompat = verMatch && javaOk;
             QString prefix = isCompat ? (rec ? QStringLiteral("★ [Recommended] ") : QStringLiteral("✓ ")) : QStringLiteral("  ");
-            QString label = QString("%1%2 (%3)\n    %4").arg(prefix, name, ver, desc);
+
+                        QString label = QString("%1%2 (%3)\n    %4").arg(prefix, name, ver, desc);
             auto* item = new QListWidgetItem(label);
             if (isCompat) {
                 item->setForeground(QColor(46, 160, 67));
                 compatItems.append(item);
+                compatObjs.append(obj);
             } else {
                 otherItems.append(item);
+                otherObjs.append(obj);
             }
         }
-        for (auto* it : compatItems) m_catalogList->addItem(it);
-        for (auto* it : otherItems) m_catalogList->addItem(it);
+        for (int i = 0; i < compatItems.size(); ++i) {
+            m_catalogList->addItem(compatItems[i]);
+            sortedArr.append(compatObjs[i]);
+        }
+        for (int i = 0; i < otherItems.size(); ++i) {
+            m_catalogList->addItem(otherItems[i]);
+            sortedArr.append(otherObjs[i]);
+        }
+        m_catalogData = sortedArr;
         m_statusLabel->setText(tr("Loaded %1 tools").arg(m_catalogData.size()));
     });
 }
@@ -296,20 +308,24 @@ void ToolsPage::downloadSelected()
             f.close();
         }
 
-                QString nativePath = QDir::toNativeSeparators(destPath);
+        QString nativePath = QDir::toNativeSeparators(destPath);
         bool isToolscreen = filename.contains("toolscreen", Qt::CaseInsensitive);
-        QString javaBin = findLauncherJavaForVersion(m_inst, minJava);
-
-                bool isMCEdit = filename.contains("mcedit", Qt::CaseInsensitive);
+        bool isMCEdit = filename.contains("mcedit", Qt::CaseInsensitive);
         bool isAmulet = filename.contains("amulet", Qt::CaseInsensitive);
+        QString javaBin = findLauncherJavaForVersion(m_inst, minJava);
 
         if (isToolscreen && m_inst && m_inst->settings()) {
             QString rootJar = QDir(m_inst->instanceRoot()).filePath(filename);
             QFile::remove(rootJar);
             QFile::copy(destPath, rootJar);
+            QString cmd = QStringLiteral("\"$INST_JAVA\" -jar \"$INST_DIR/Toolscreen.jar\"");
             auto s = m_inst->settings();
             s->set("OverrideCommands", true);
-            s->set("PreLaunchCommand", QStringLiteral("\"$INST_JAVA\" -jar \"$INST_DIR/Toolscreen.jar\""));
+            s->set("PreLaunchCommand", cmd);
+            QSettings cfg(QDir(m_inst->instanceRoot()).filePath("instance.cfg"), QSettings::IniFormat);
+            cfg.setValue("OverrideCommands", true);
+            cfg.setValue("PreLaunchCommand", cmd);
+            cfg.sync();
             if (!javaBin.isEmpty())
                 QProcess::startDetached(javaBin, {"-jar", rootJar}, m_inst->instanceRoot());
         } else if ((isMCEdit || isAmulet) && filename.endsWith(".zip", Qt::CaseInsensitive)) {
@@ -324,11 +340,12 @@ void ToolsPage::downloadSelected()
                     APPLICATION->settings()->set("MCEditPath", it.next());
             }
         }
-        
+
+        if (javaBin.isEmpty())
             javaBin = "javaw";
 
         QString preCmd;
-        if (!isToolscreen) {
+        if (!isToolscreen && !isMCEdit && !isAmulet) {
             if (filename.endsWith(".exe", Qt::CaseInsensitive)) {
                 preCmd = "cmd /c start " + QString(QChar(34)) + QString(QChar(34)) + " " + QString(QChar(34)) + nativePath + QString(QChar(34));
             } else if (filename.endsWith(".jar", Qt::CaseInsensitive)) {
@@ -350,11 +367,12 @@ void ToolsPage::downloadSelected()
                 auto s = m_inst->settings();
                 s->set("OverrideCommands", true);
                 QString existing = s->get("PreLaunchCommand").toString().trimmed();
-                if (existing.isEmpty()) {
-                    s->set("PreLaunchCommand", preCmd);
-                } else if (!existing.contains(nativePath)) {
-                    s->set("PreLaunchCommand", existing + " && " + preCmd);
-                }
+                QString finalCmd = existing.isEmpty() ? preCmd : (existing.contains(nativePath) ? existing : existing + " && " + preCmd);
+                s->set("PreLaunchCommand", finalCmd);
+                QSettings cfg(QDir(m_inst->instanceRoot()).filePath("instance.cfg"), QSettings::IniFormat);
+                cfg.setValue("OverrideCommands", true);
+                cfg.setValue("PreLaunchCommand", finalCmd);
+                cfg.sync();
             }
         }
 
@@ -394,8 +412,8 @@ void ToolsPage::launchSelected()
         if (javaBin.isEmpty())
             javaBin = "javaw";
         QString workDir = m_inst ? m_inst->gameRoot() : QString();
-                QProcess::startDetached(javaBin, {"-jar", path}, workDir);
-           } else if (path.endsWith(".exe", Qt::CaseInsensitive)) {
+        QProcess::startDetached(javaBin, {"-jar", path}, workDir);
+    } else if (path.endsWith(".exe", Qt::CaseInsensitive)) {
         QProcess::startDetached(path, {}, QString());
     } else {
         QDesktopServices::openUrl(QUrl::fromLocalFile(path));
@@ -408,6 +426,7 @@ void ToolsPage::openToolsFolder()
     QDir().mkpath(toolsPath);
     QDesktopServices::openUrl(QUrl::fromLocalFile(QDir(toolsPath).absolutePath()));
 }
+
 double ToolsPage::readMinecraftSensitivity() const
 {
     QString optPath = QDir(m_inst->gameRoot()).filePath("options.txt");
