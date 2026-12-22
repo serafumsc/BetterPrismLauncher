@@ -428,5 +428,8 @@ void ToolsPage::syncSensitivityToNinjabrain()
         f.write(QJsonDocument(obj).toJson());
         f.close();
     }
-}
+    }
+
+
+
 
