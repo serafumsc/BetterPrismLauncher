@@ -200,7 +200,7 @@ void ToolsPage::refreshCatalog()
     QNetworkRequest req(QUrl(baseUrl + "tools/index.json"));
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     auto* reply = nam->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, nam]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, nam, destPath, filename, toolName, lang, minJava]() {
         reply->deleteLater();
         nam->deleteLater();
         if (reply->error() != QNetworkReply::NoError) {
@@ -305,8 +305,7 @@ QString javaBin = findLauncherJavaForVersion(m_inst, minJava);
 if (isToolscreen && m_inst && m_inst->settings()) {
 QString rootJar = QDir(m_inst->instanceRoot()).filePath(filename);
 QFile::remove(rootJar);
-QFile::copy(destPath, rootJar);
-QString cmd = QStringLiteral(""$INST_JAVA" -jar "$INST_DIR/Toolscreen.jar"");
+QFile::copy(destPath, rootJar);QString cmd = QStringLiteral("\"$INST_JAVA\" -jar \"$INST_DIR/Toolscreen.jar\"");
 auto s = m_inst->settings();
 s->registerSetting("OverrideCommands", false);
 s->registerSetting("PreLaunchCommand", QString());
@@ -340,7 +339,7 @@ preCmd = "cmd /c start " + QString(QChar(34)) + QString(QChar(34)) + " " + QStri
 }
 if (!isToolscreen && !preCmd.isEmpty() && m_inst && m_inst->settings()) {
 QString title = tr("Auto-launch Tool");
-QString text = tr("Add pre-launch command so "%1" starts automatically with the game?\n\n%2").arg(toolName, preCmd);
+QString text = tr("Add pre-launch command so \"%1\" starts automatically with the game?\n\n%2").arg(toolName, preCmd);
 if (lang.startsWith("ru", Qt::CaseInsensitive)) {
 title = QStringLiteral("Автозапуск утилиты");
 text = QStringLiteral("Добавить предстартовую команду, чтобы «%1» автоматически запускался вместе с игрой?\n\n%2").arg(toolName, preCmd);
@@ -442,3 +441,6 @@ f.close();
 }
 
             
+
+
+
