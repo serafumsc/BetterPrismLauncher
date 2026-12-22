@@ -1,26 +1,50 @@
-import glob, os, re, urllib.request, urllib.parse, json
+import glob, os, re, subprocess, urllib.request, urllib.parse, json
 
-LANG_MAP = {
-    "ru": "ru", "uk": "uk", "be": "be", "kk": "kk", "de": "de", "fr": "fr",
-    "es": "es", "pt": "pt", "it": "it", "pl": "pl", "tr": "tr", "zh": "zh-CN", "ja": "ja", "ko": "ko"
+DICT_RU = {
+    "Tools": "Утилиты",
+    "Ready": "Готово",
+    "Refresh": "Обновить",
+    "Available Tools Catalog": "Каталог доступных утилит",
+    "Download / Install": "Скачать / Установить",
+    "Installed Tools (This Instance)": "Установленные утилиты (этот экземпляр)",
+    "Auto-sync sensitivity to Ninjabrain Bot": "Автосинхронизация чувствительности с Ninjabrain Bot",
+    "Launch": "Запустить",
+    "Open Folder": "Открыть папку",
+    "Remove": "Удалить",
+    "Fetching tools catalog...": "Загрузка каталога утилит...",
+    "Java 21 Required": "Требуется Java 21",
+    "Auto-launch Tool": "Автозапуск утилиты",
+    "Download Worlds...": "Скачать миры...",
+    "Download World": "Скачать мир",
+    "Search maps...": "Поиск карт...",
+    "Download": "Скачать",
+    "Close": "Закрыть",
+    "Minecraft Sites": "Сайты Minecraft",
 }
 
 def translate(text, target):
+    if target.startswith("ru") and text in DICT_RU:
+        return DICT_RU[text]
     if target.startswith("en") or not text.strip():
         return text
-    lang = LANG_MAP.get(target.split("_")[0], target.split("_")[0])
+    lang = target.split("_")[0]
     try:
         u = "https://googleapis.com" + lang + "&dt=t&q=" + urllib.parse.quote(text)
         res = json.loads(urllib.request.urlopen(u, timeout=5).read().decode("utf-8"))
         return "".join(part[0] for part in res[0] if part[0])
     except Exception:
-        return text
+        return DICT_RU.get(text, text)
 
-strings = set()
-for pattern in ["**/ToolsPage.cpp", "**/ToolsPage.h", "**/WorldDownloadDialog.cpp", "**/MainWindow.cpp", "**/NewInstanceDialog.cpp"]:
-    for src in glob.glob(pattern, recursive=True):
-        code = open(src, encoding="utf-8", errors="ignore").read()
-        strings.update(re.findall(r'\btr\("([^"\\]+)"\)', code))
+by_class = {}
+for src in glob.glob("**/*.cpp", recursive=True) + glob.glob("**/*.h", recursive=True):
+    norm = src.replace("\\", "/")
+    if not any(k in norm for k in ["ToolsPage", "WorldDownload", "MainWindow", "VanillaPage"]):
+        continue
+    cls = os.path.splitext(os.path.basename(src))[0]
+    code = open(src, encoding="utf-8", errors="ignore").read()
+    found = re.findall(r'\btr\("([^"\\]+)"\)', code)
+    if found:
+        by_class.setdefault(cls, set()).update(found)
 
 for ts_file in glob.glob("**/*.ts", recursive=True):
     m = re.search(r'_([a-z]{2}(?:_[A-Z]{2})?)\.ts$', os.path.basename(ts_file))
@@ -30,13 +54,16 @@ for ts_file in glob.glob("**/*.ts", recursive=True):
     content = open(ts_file, encoding="utf-8", errors="ignore").read()
     if "<context>" not in content:
         continue
-    added = []
-    for s in sorted(strings):
-        if f"<source>{s}</source>" not in content:
-            tr_text = translate(s, lang)
-            added.append(f"    <message><source>{s}</source><translation>{tr_text}</translation></message>")
-    if added:
-        block = "<context>\n    <name>PineconeCustom</name>\n" + "\n".join(added) + "\n</context>\n</TS>"
-        content = content.replace("</TS>", block)
+    blocks = []
+    for cls, strings in by_class.items():
+        added = []
+        for s in sorted(strings):
+            if f"<source>{s}</source>" not in content:
+                tr_text = translate(s, lang)
+                added.append(f"    <message><source>{s}</source><translation>{tr_text}</translation></message>")
+        if added:
+            blocks.append(f"<context>\n    <name>{cls}</name>\n" + "\n".join(added) + "\n</context>")
+    if blocks:
+        content = content.replace("</TS>", "\n".join(blocks) + "\n</TS>")
         open(ts_file, "w", encoding="utf-8").write(content)
 
