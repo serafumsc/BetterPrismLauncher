@@ -284,7 +284,7 @@ auto* nam = new QNetworkAccessManager(this);
 QNetworkRequest req{QUrl(urlStr)};
 req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 auto* reply = nam->get(req);
-connect(reply, &QNetworkReply::finished, this, [this, reply, nam, destPath, filename, toolName, lang, minJava]() {
+connect(reply, &QNetworkReply::finished, this, [this, reply, nam]() {
 reply->deleteLater();
 nam->deleteLater();
 m_downloadBtn->setEnabled(true);
