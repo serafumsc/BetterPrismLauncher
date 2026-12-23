@@ -410,8 +410,7 @@ applyInstancePreLaunchCommand(m_inst, finalCmd);
 m_statusLabel->setText(isRu ? QStringLiteral("Установлено: %1").arg(filename)
 : tr("Installed: %1").arg(filename));
 reloadInstalledList();
-});
-}
+
 void ToolsPage::reloadInstalledList()
 {
 m_installedList->clear();
