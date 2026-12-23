@@ -154,6 +154,14 @@ jobs:
 
       - name: Auto-translate custom pages
         run: python3 .github/scripts/auto_translate.py
+      - name: Update Windows ico from svg
+        shell: python
+        run: |
+          import glob, subprocess
+          svgs = [f for f in glob.glob("program_info/*.svg") if "launcher" in f.lower() or "pinecone" in f.lower()]
+          if svgs:
+              for ico in glob.glob("program_info/**/*.ico", recursive=True):
+                  subprocess.run(["magick", "-background", "none", svgs[0], "-define", "icon:auto-resize=256,128,64,48,32,16", ico], check=False)
 
       - name: Configure project
         run: |
