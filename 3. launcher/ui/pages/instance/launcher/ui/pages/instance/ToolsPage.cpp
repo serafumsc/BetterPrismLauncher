@@ -32,13 +32,46 @@
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
 #include <QNetworkReply>
-#include <cmath>
+#include <QMap>
 
 #include "Application.h"
 #include "BuildConfig.h"
 #include "settings/SettingsObject.h"
 
 namespace {
+QString currentLang()
+{
+    if (APPLICATION && APPLICATION->settings()) {
+        QString cfgLang = APPLICATION->settings()->get("Language").toString();
+        if (!cfgLang.isEmpty())
+            return cfgLang;
+    }
+    return QLocale().name();
+}
+
+QString L(const QString& en)
+{
+    QString lang = currentLang();
+    if (!lang.startsWith("ru", Qt::CaseInsensitive))
+        return en;
+
+    static const QMap<QString, QString> ru = {
+        {"Ready", "Готово"},
+        {"Refresh", "Обновить"},
+        {"Available Tools Catalog", "Каталог доступных утилит"},
+        {"Download / Install", "Скачать / Установить"},
+        {"Installed Tools (This Instance)", "Установленные утилиты (этот экземпляр)"},
+        {"Auto-sync sensitivity to Ninjabrain Bot", "Автосинхронизация чувствительности с Ninjabrain Bot"},
+        {"Launch", "Запустить"},
+        {"Open Folder", "Открыть папку"},
+        {"Remove", "Удалить"},
+        {"Fetching tools catalog...", "Загрузка каталога утилит..."},
+        {"Java 21 Required", "Требуется Java 21"},
+        {"Auto-launch Tool", "Автозапуск утилиты"}
+    };
+    return ru.value(en, en);
+}
+
 QString findLauncherJava21(MinecraftInstance* inst);
 QString findLauncherJavaForVersion(MinecraftInstance* inst, int minJava)
 {
@@ -124,6 +157,15 @@ QString getLocalizedJavaWarning(const QString& toolName, const QString& lang)
         return QStringLiteral("Для роботи \"%1\" потрібна Java 21 (або 17+), але її не знайдено в налаштуваннях лаунчера.\n\nБудь ласка, завантажте Java 21 у вкладці «Налаштування -> Java -> Завантажити Java» і спробуйте знову.").arg(toolName);
     return QStringLiteral("\"%1\" requires Java 21 (or 17+), which was not found in your launcher settings.\n\nPlease download Java 21 in Settings -> Java -> Download Java and try again.").arg(toolName);
 }
+
+void applyInstancePreLaunchCommand(MinecraftInstance* inst, const QString& cmd)
+{
+    if (!inst || !inst->settings())
+        return;
+    auto s = inst->settings();
+    s->set("OverrideCommands", true);
+    s->set("PreLaunchCommand", cmd);
+}
 } // namespace
 
 ToolsPage::ToolsPage(MinecraftInstance* inst, QWidget* parent)
@@ -132,32 +174,32 @@ ToolsPage::ToolsPage(MinecraftInstance* inst, QWidget* parent)
     auto* mainLayout = new QVBoxLayout(this);
 
     auto* topBar = new QHBoxLayout();
-    m_statusLabel = new QLabel(tr("Ready"), this);
-    m_refreshBtn = new QPushButton(tr("Refresh"), this);
+    m_statusLabel = new QLabel(L("Ready"), this);
+    m_refreshBtn = new QPushButton(L("Refresh"), this);
     topBar->addWidget(m_statusLabel, 1);
     topBar->addWidget(m_refreshBtn);
     mainLayout->addLayout(topBar);
 
     auto* splitter = new QSplitter(Qt::Horizontal, this);
 
-    auto* leftBox = new QGroupBox(tr("Available Tools Catalog"), splitter);
+    auto* leftBox = new QGroupBox(L("Available Tools Catalog"), splitter);
     auto* leftLayout = new QVBoxLayout(leftBox);
     m_catalogList = new QListWidget(leftBox);
-    m_downloadBtn = new QPushButton(tr("Download / Install"), leftBox);
+    m_downloadBtn = new QPushButton(L("Download / Install"), leftBox);
     m_downloadBtn->setEnabled(false);
     leftLayout->addWidget(m_catalogList);
     leftLayout->addWidget(m_downloadBtn);
 
-    auto* rightBox = new QGroupBox(tr("Installed Tools (This Instance)"), splitter);
+    auto* rightBox = new QGroupBox(L("Installed Tools (This Instance)"), splitter);
     auto* rightLayout = new QVBoxLayout(rightBox);
     m_installedList = new QListWidget(rightBox);
-    m_autoSyncCheck = new QCheckBox(tr("Auto-sync sensitivity to Ninjabrain Bot"), rightBox);
+    m_autoSyncCheck = new QCheckBox(L("Auto-sync sensitivity to Ninjabrain Bot"), rightBox);
     m_autoSyncCheck->setChecked(true);
 
     auto* rightBtns = new QHBoxLayout();
-    m_launchBtn = new QPushButton(tr("Launch"), rightBox);
-    m_openFolderBtn = new QPushButton(tr("Open Folder"), rightBox);
-    m_removeBtn = new QPushButton(tr("Remove"), rightBox);
+    m_launchBtn = new QPushButton(L("Launch"), rightBox);
+    m_openFolderBtn = new QPushButton(L("Open Folder"), rightBox);
+    m_removeBtn = new QPushButton(L("Remove"), rightBox);
     rightBtns->addWidget(m_launchBtn);
     rightBtns->addWidget(m_openFolderBtn);
     rightBtns->addWidget(m_removeBtn);
@@ -192,7 +234,7 @@ QString ToolsPage::instanceToolsDir() const
 
 void ToolsPage::refreshCatalog()
 {
-    m_statusLabel->setText(tr("Fetching tools catalog..."));
+    m_statusLabel->setText(L("Fetching tools catalog..."));
     auto* nam = new QNetworkAccessManager(this);
     QString baseUrl = BuildConfig.META_URL;
     if (!baseUrl.endsWith('/'))
@@ -208,30 +250,30 @@ void ToolsPage::refreshCatalog()
             return;
         }
         auto doc = QJsonDocument::fromJson(reply->readAll());
-        QJsonArray rawArr = doc.object()["tools"].toArray();
-        m_catalogList->clear();
-        QString mcVer = (m_inst && m_inst->getPackProfile()) ? m_inst->getPackProfile()->getComponentVersion("net.minecraft") : QString();
-        int javaVer = (m_inst && m_inst->settings()) ? m_inst->settings()->get("JavaVersion").toInt() : 0;
-        QJsonArray sortedArr;
-        QList<QListWidgetItem*> compatItems, otherItems;
-        QJsonArray compatObjs, otherObjs;
-        for (const auto& val : rawArr) {
-            auto obj = val.toObject();
-            QString name = obj["name"].toString();
-            QString ver = obj["version"].toString();
-            QString desc = obj["description"].toString();
-            int minJava = obj["minJava"].toInt();
-            bool rec = obj["recommended"].toBool();
-            QJsonArray mcArr = obj["mcVersions"].toArray();
-            bool verMatch = mcArr.isEmpty();
-            if (!verMatch && !mcVer.isEmpty()) {
-                for (const auto& v : mcArr) {
-                    if (mcVer.startsWith(v.toString())) { verMatch = true; break; }
-                }
-            }
-            bool javaOk = (minJava <= 0 || javaVer == 0 || javaVer >= minJava);
-            bool isCompat = verMatch && javaOk;
-            QString prefix = isCompat ? (rec ? QStringLiteral("★ [Recommended] ") : QStringLiteral("✓ ")) : QStringLiteral("  ");
+QJsonArray rawArr = doc.object()["tools"].toArray();
+m_catalogList->clear();
+QString mcVer = (m_inst && m_inst->getPackProfile()) ? m_inst->getPackProfile()->getComponentVersion("net.minecraft") : QString();
+int javaVer = (m_inst && m_inst->settings()) ? m_inst->settings()->get("JavaVersion").toInt() : 0;
+QJsonArray sortedArr;
+QList<QListWidgetItem*> compatItems, otherItems;
+QJsonArray compatObjs, otherObjs;
+for (const auto& val : rawArr) {
+auto obj = val.toObject();
+QString name = obj["name"].toString();
+QString ver = obj["version"].toString();
+QString desc = obj["description"].toString();
+int minJava = obj["minJava"].toInt();
+bool rec = obj["recommended"].toBool();
+QJsonArray mcArr = obj["mcVersions"].toArray();
+bool verMatch = mcArr.isEmpty();
+if (!verMatch && !mcVer.isEmpty()) {
+for (const auto& v : mcArr) {
+if (mcVer.startsWith(v.toString())) { verMatch = true; break; }
+}
+}
+bool javaOk = (minJava <= 0 || javaVer == 0 || javaVer >= minJava);
+bool isCompat = verMatch && javaOk;
+QString prefix = isCompat ? (rec ? QStringLiteral("★ [Recommended] ") : QStringLiteral("✓ ")) : QStringLiteral("  ");
 QString label = QString("%1%2 (%3)\n    %4").arg(prefix, name, ver, desc);
 auto* item = new QListWidgetItem(label);
 if (isCompat) {
@@ -252,7 +294,9 @@ m_catalogList->addItem(otherItems[i]);
 sortedArr.append(otherObjs[i]);
 }
 m_catalogData = sortedArr;
-m_statusLabel->setText(tr("Loaded %1 tools").arg(m_catalogData.size()));
+bool isRu = currentLang().startsWith("ru", Qt::CaseInsensitive);
+m_statusLabel->setText(isRu ? QStringLiteral("Загружено утилит: %1").arg(m_catalogData.size())
+: tr("Loaded %1 tools").arg(m_catalogData.size()));
 });
 }
 void ToolsPage::downloadSelected()
@@ -267,27 +311,25 @@ QString filename = obj["filename"].toString();
 int minJava = obj["minJava"].toInt();
 if (filename.isEmpty())
 filename = QUrl(urlStr).fileName();
-QString lang = QLocale().name();
-if (APPLICATION && APPLICATION->settings()) {
-QString cfgLang = APPLICATION->settings()->get("Language").toString();
-if (!cfgLang.isEmpty())
-lang = cfgLang;
-}
+QString lang = currentLang();
 if (minJava >= 17 && findLauncherJava21(m_inst).isEmpty()) {
-QMessageBox::warning(this, tr("Java 21 Required"), getLocalizedJavaWarning(toolName, lang));
+QMessageBox::warning(this, L("Java 21 Required"), getLocalizedJavaWarning(toolName, lang));
 return;
 }
 QString destPath = QDir(instanceToolsDir()).filePath(filename);
-m_statusLabel->setText(tr("Downloading %1...").arg(filename));
+bool isRu = lang.startsWith("ru", Qt::CaseInsensitive);
+m_statusLabel->setText(isRu ? QStringLiteral("Скачивание %1...").arg(filename)
+: tr("Downloading %1...").arg(filename));
 m_downloadBtn->setEnabled(false);
 auto* nam = new QNetworkAccessManager(this);
 QNetworkRequest req{QUrl(urlStr)};
 req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 auto* reply = nam->get(req);
-connect(reply, &QNetworkReply::finished, this, [this, reply, nam, destPath, filename, toolName, lang, minJava]() {
+connect(reply, &QNetworkReply::finished, this, this, reply, nam, destPath, filename, toolName, lang, minJava {
 reply->deleteLater();
 nam->deleteLater();
 m_downloadBtn->setEnabled(true);
+bool isRu = lang.startsWith("ru", Qt::CaseInsensitive);
 if (reply->error() != QNetworkReply::NoError) {
 m_statusLabel->setText(tr("Download failed: %1").arg(reply->errorString()));
 return;
@@ -305,14 +347,15 @@ QString javaBin = findLauncherJavaForVersion(m_inst, minJava);
 if (isToolscreen && m_inst && m_inst->settings()) {
 QString rootJar = QDir(m_inst->instanceRoot()).filePath(filename);
 QFile::remove(rootJar);
-QFile::copy(destPath, rootJar);QString cmd = QStringLiteral("\"$INST_JAVA\" -jar \"$INST_DIR/Toolscreen.jar\"");
-auto s = m_inst->settings();
-s->registerSetting("OverrideCommands", false);
-s->registerSetting("PreLaunchCommand", QString());
-s->set("OverrideCommands", true);
-s->set("PreLaunchCommand", cmd);
+QFile::copy(destPath, rootJar);
+QString cmd = QStringLiteral(""$INST_JAVA" -jar "$INST_DIR/Toolscreen.jar"");
+applyInstancePreLaunchCommand(m_inst, cmd);
 if (!javaBin.isEmpty())
 QProcess::startDetached(javaBin, {"-jar", rootJar}, m_inst->instanceRoot());
+QMessageBox::information(this,
+isRu ? QStringLiteral("Toolscreen установлен") : QStringLiteral("Toolscreen Installed"),
+isRu ? QStringLiteral("Предстартовая команда автоматически добавлена:\n%1\n\nЕсли вкладка «Параметры» сейчас открыта, закройте и заново откройте окно экземпляра, чтобы увидеть её.").arg(cmd)
+: QStringLiteral("Pre-launch command added:\n%1\n\nReopen the instance window if Settings tab is currently open.").arg(cmd));
 } else if ((isMCEdit || isAmulet) && filename.endsWith(".zip", Qt::CaseInsensitive)) {
 QString extractDir = QDir(instanceToolsDir()).filePath(isMCEdit ? "MCEdit" : "Amulet");
 QDir().mkpath(extractDir);
@@ -321,10 +364,8 @@ QString psCmd = QString("Expand-Archive -Force -LiteralPath '%1' -DestinationPat
 QProcess::execute("powershell", QStringList() << "-NoProfile" << "-Command" << psCmd);
 if (isMCEdit && APPLICATION && APPLICATION->settings()) {
 QDirIterator it(extractDir, QStringList() << "mcedit.exe" << "mcedit2.exe", QDir::Files, QDirIterator::Subdirectories);
-if (it.hasNext()) {
-APPLICATION->settings()->registerSetting("MCEditPath", QString());
+if (it.hasNext())
 APPLICATION->settings()->set("MCEditPath", it.next());
-}
 }
 }
 if (javaBin.isEmpty())
@@ -338,26 +379,21 @@ preCmd = "cmd /c start " + QString(QChar(34)) + QString(QChar(34)) + " " + QStri
 }
 }
 if (!isToolscreen && !preCmd.isEmpty() && m_inst && m_inst->settings()) {
-QString title = tr("Auto-launch Tool");
-QString text = tr("Add pre-launch command so \"%1\" starts automatically with the game?\n\n%2").arg(toolName, preCmd);
-if (lang.startsWith("ru", Qt::CaseInsensitive)) {
-title = QStringLiteral("Автозапуск утилиты");
-text = QStringLiteral("Добавить предстартовую команду, чтобы «%1» автоматически запускался вместе с игрой?\n\n%2").arg(toolName, preCmd);
-}
+QString title = L("Auto-launch Tool");
+QString text = isRu
+? QStringLiteral("Добавить предстартовую команду, чтобы «%1» автоматически запускался вместе с игрой?\n\n%2").arg(toolName, preCmd)
+: tr("Add pre-launch command so "%1" starts automatically with the game?\n\n%2").arg(toolName, preCmd);
 if (QMessageBox::question(this, title, text, QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes) {
 if (filename.contains("ninjabrain", Qt::CaseInsensitive) && m_autoSyncCheck->isChecked()) {
 syncSensitivityToNinjabrain();
 }
-auto s = m_inst->settings();
-s->registerSetting("OverrideCommands", false);
-s->registerSetting("PreLaunchCommand", QString());
-s->set("OverrideCommands", true);
-QString existing = s->get("PreLaunchCommand").toString().trimmed();
+QString existing = m_inst->settings()->get("PreLaunchCommand").toString().trimmed();
 QString finalCmd = existing.isEmpty() ? preCmd : (existing.contains(nativePath) ? existing : existing + " && " + preCmd);
-s->set("PreLaunchCommand", finalCmd);
+applyInstancePreLaunchCommand(m_inst, finalCmd);
 }
 }
-m_statusLabel->setText(tr("Installed: %1").arg(filename));
+m_statusLabel->setText(isRu ? QStringLiteral("Установлено: %1").arg(filename)
+: tr("Installed: %1").arg(filename));
 reloadInstalledList();
 });
 }
@@ -377,7 +413,9 @@ if (!item) return;
 QString path = QDir(instanceToolsDir()).filePath(item->text());
 QFile::remove(path);
 reloadInstalledList();
-m_statusLabel->setText(tr("Removed: %1").arg(item->text()));
+bool isRu = currentLang().startsWith("ru", Qt::CaseInsensitive);
+m_statusLabel->setText(isRu ? QStringLiteral("Удалено: %1").arg(item->text())
+: tr("Removed: %1").arg(item->text()));
 }
 void ToolsPage::launchSelected()
 {
@@ -439,8 +477,4 @@ f.write(QJsonDocument(obj).toJson());
 f.close();
 }
 }
-
-            
-
-
 
