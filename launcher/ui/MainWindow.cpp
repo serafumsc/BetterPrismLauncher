@@ -347,7 +347,6 @@ newsLabel->setEnabled(false);
 ui->actionMoreNews->setVisible(false);
 }
 }
-}
 QList stringToIntList(const QString& string)
 {
 QStringList split = string.split(',', Qt::SkipEmptyParts);
