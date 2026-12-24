@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>815</width>
-    <height>607</height>
+    <width>850</width>
+    <height>640</height>
    </rect>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout_5">
@@ -33,11 +33,45 @@
        <rect>
         <x>0</x>
         <y>0</y>
-        <width>813</width>
-        <height>605</height>
+        <width>848</width>
+        <height>638</height>
        </rect>
       </property>
       <layout class="QVBoxLayout" name="verticalLayout_3">
+       <item>
+        <layout class="QHBoxLayout" name="searchAndChangelogLayout">
+         <item>
+          <widget class="QLineEdit" name="versionSearchEdit">
+           <property name="placeholderText">
+            <string>Search Minecraft version (e.g. 1.21, b1.7.3, 20w14infinite)...</string>
+           </property>
+           <property name="clearButtonEnabled">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="internalChangelogBtn">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Changelog (In Launcher)</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="officialChangelogBtn">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Official Changelog (Web)</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
        <item>
         <layout class="QHBoxLayout" name="minecraftLayout">
          <item>
@@ -67,9 +101,6 @@
              <property name="text">
               <string>Releases</string>
              </property>
-             <property name="checkable">
-              <bool>true</bool>
-             </property>
              <property name="checked">
               <bool>true</bool>
              </property>
@@ -80,8 +111,15 @@
              <property name="text">
               <string>Snapshots</string>
              </property>
-             <property name="checkable">
-              <bool>true</bool>
+            </widget>
+           </item>
+           <item>
+            <widget class="QCheckBox" name="aprilFoolsFilter">
+             <property name="text">
+              <string>April Fools</string>
+             </property>
+             <property name="checked">
+              <bool>false</bool>
              </property>
             </widget>
            </item>
@@ -90,18 +128,12 @@
              <property name="text">
               <string>Betas</string>
              </property>
-             <property name="checkable">
-              <bool>true</bool>
-             </property>
             </widget>
            </item>
            <item>
             <widget class="QCheckBox" name="alphaFilter">
              <property name="text">
               <string>Alphas</string>
-             </property>
-             <property name="checkable">
-              <bool>true</bool>
              </property>
             </widget>
            </item>
@@ -110,8 +142,25 @@
              <property name="text">
               <string>Experiments</string>
              </property>
-             <property name="checkable">
-              <bool>true</bool>
+            </widget>
+           </item>
+           <item>
+            <widget class="QCheckBox" name="betacraftFilter">
+             <property name="text">
+              <string>BetaCraft</string>
+             </property>
+             <property name="checked">
+              <bool>false</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QCheckBox" name="omniarchiveFilter">
+             <property name="text">
+              <string>Omniarchive</string>
+             </property>
+             <property name="checked">
+              <bool>false</bool>
              </property>
             </widget>
            </item>
@@ -240,6 +289,86 @@
             </widget>
            </item>
            <item>
+            <widget class="QRadioButton" name="ornitheFilter">
+             <property name="text">
+              <string>OrnitheMC</string>
+             </property>
+             <attribute name="buttonGroup">
+              <string notr="true">loaderBtnGroup</string>
+             </attribute>
+            </widget>
+           </item>
+           <item>
+            <widget class="QRadioButton" name="legacyFabricFilter">
+             <property name="text">
+              <string>Legacy Fabric</string>
+             </property>
+             <attribute name="buttonGroup">
+              <string notr="true">loaderBtnGroup</string>
+             </attribute>
+            </widget>
+           </item>
+           <item>
+            <widget class="QRadioButton" name="babricFilter">
+             <property name="text">
+              <string>Babric</string>
+             </property>
+             <attribute name="buttonGroup">
+              <string notr="true">loaderBtnGroup</string>
+             </attribute>
+            </widget>
+           </item>
+           <item>
+            <widget class="QRadioButton" name="cleanroomFilter">
+             <property name="text">
+              <string>Cleanroom</string>
+             </property>
+             <attribute name="buttonGroup">
+              <string notr="true">loaderBtnGroup</string>
+             </attribute>
+            </widget>
+           </item>
+           <item>
+            <widget class="QRadioButton" name="nilLoaderFilter">
+             <property name="text">
+              <string>NilLoader</string>
+             </property>
+             <attribute name="buttonGroup">
+              <string notr="true">loaderBtnGroup</string>
+             </attribute>
+            </widget>
+           </item>
+           <item>
+            <widget class="QRadioButton" name="stationApiFilter">
+             <property name="text">
+              <string>StationAPI</string>
+             </property>
+             <attribute name="buttonGroup">
+              <string notr="true">loaderBtnGroup</string>
+             </attribute>
+            </widget>
+           </item>
+           <item>
+            <widget class="QRadioButton" name="modLoaderFilter">
+             <property name="text">
+              <string>ModLoader</string>
+             </property>
+             <attribute name="buttonGroup">
+              <string notr="true">loaderBtnGroup</string>
+             </attribute>
+            </widget>
+           </item>
+           <item>
+            <widget class="QRadioButton" name="riftFilter">
+             <property name="text">
+              <string>Rift</string>
+             </property>
+             <attribute name="buttonGroup">
+              <string notr="true">loaderBtnGroup</string>
+             </attribute>
+            </widget>
+           </item>
+           <item>
             <spacer name="verticalSpacer_2">
              <property name="orientation">
               <enum>Qt::Vertical</enum>
@@ -277,17 +406,10 @@
    <container>1</container>
   </customwidget>
  </customwidgets>
- <tabstops>
-  <tabstop>releaseFilter</tabstop>
-  <tabstop>snapshotFilter</tabstop>
-  <tabstop>betaFilter</tabstop>
-  <tabstop>alphaFilter</tabstop>
-  <tabstop>experimentsFilter</tabstop>
-  <tabstop>refreshBtn</tabstop>
- </tabstops>
  <resources/>
  <connections/>
  <buttongroups>
   <buttongroup name="loaderBtnGroup"/>
  </buttongroups>
 </ui>
+
