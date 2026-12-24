@@ -14,28 +14,7 @@
  *  GNU General Public License for more details.
  *
  *  You should have received a copy of the GNU General Public License
- *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
- *
- * This file incorporates work covered by the following copyright and
- * permission notice:
- *
- *      Copyright 2013-2021 MultiMC Contributors
- *
- *      Authors: Andrew Okin
- *               Peterix
- *               Orochimarufan <orochimarufan.x3@gmail.com>
- *
- *      Licensed under the Apache License, Version 2.0 (the "License");
- *      you may not use this file except in compliance with the License.
- *      You may obtain a copy of the License at
- *
- *          http://www.apache.org/licenses/LICENSE-2.0
- *
- *      Unless required by applicable law or agreed to in writing, software
- *      distributed under the License is distributed on an "AS IS" BASIS,
- *      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *      See the License for the specific language governing permissions and
- *      limitations under the License.
+ *  along with this program.  If not, see <https://gnu.org>.
  */
 
 #pragma once
@@ -52,6 +31,7 @@
 class LaunchController;
 class NewsChecker;
 class QToolButton;
+class QMenu;
 class InstanceProxyModel;
 class LabeledToolButton;
 class QLabel;
@@ -60,7 +40,6 @@ class BaseProfilerFactory;
 class InstanceView;
 class KonamiCode;
 class InstanceTask;
-class LabeledToolButton;
 
 namespace Ui {
 class MainWindow;
@@ -171,9 +150,6 @@ class MainWindow : public QMainWindow {
 
     void taskEnd();
 
-    /**
-     * called when an icon is changed in the icon model.
-     */
     void iconUpdated(QString);
 
     void showInstanceContextMenu(const QPoint&);
@@ -220,6 +196,8 @@ class MainWindow : public QMainWindow {
 
    private:
     void retranslateUi();
+    void setupMinecraftSitesButton();
+    void reloadMinecraftSites();
 
     void addInstance(const QString& url = QString(), const QMap<QString, QString>& extra_info = {});
     void activateInstance(BaseInstance* instance);
@@ -234,7 +212,6 @@ class MainWindow : public QMainWindow {
 
    private:
     Ui::MainWindow* ui;
-    // these are managed by Qt's memory management model!
     InstanceView* view = nullptr;
     InstanceProxyModel* proxymodel = nullptr;
     QToolButton* newsLabel = nullptr;
@@ -243,6 +220,8 @@ class MainWindow : public QMainWindow {
     LabeledToolButton* changeIconButton = nullptr;
     LabeledToolButton* renameButton = nullptr;
     QToolButton* helpMenuButton = nullptr;
+    QToolButton* m_sitesButton = nullptr;
+    QMenu* m_sitesMenu = nullptr;
     KonamiCode* secretEventFilter = nullptr;
 
     std::shared_ptr<Setting> instanceToolbarSetting = nullptr;
@@ -252,6 +231,6 @@ class MainWindow : public QMainWindow {
     BaseInstance* m_selectedInstance = nullptr;
     QString m_currentInstIcon;
 
-    // managed by the application object
     Task* m_versionLoadTask = nullptr;
 };
+
