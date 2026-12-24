@@ -346,7 +346,6 @@ setSelectedInstanceById(APPLICATION->settings()->get("SelectedInstance").toStrin
 view->setFocus();
 retranslateUi();
 }
-```cpp
 #ifndef Q_OS_MAC
 void MainWindow::keyReleaseEvent(QKeyEvent* event)
 {
@@ -738,9 +737,9 @@ void MainWindow::on_actionAddInstance_triggered()
 {
 addInstance();
 }
-```cpp
 void MainWindow::processURLs(QList<QUrl> urls)
 {
+    
     for (auto& url : urls) {
         if (url.isEmpty() || url.toString().trimmed().isEmpty())
             continue;
@@ -1048,15 +1047,16 @@ void MainWindow::onCatChanged(int) { setCatBackground(APPLICATION->settings()->g
 void MainWindow::on_actionAbout_triggered()
 {
 AboutDialog dialog(this);
-dialog.exec();
+        dialog.exec();
 }
+          
 void MainWindow::on_actionDeleteInstance_triggered()
 {
 if (!m_selectedInstance || m_selectedInstance->isRunning())
 return;
 auto id = m_selectedInstance->id();
 auto response = CustomMessageBox::selectable(this, tr("Confirm Deletion"),
-tr("Are you sure you want to delete "%1"?").arg(m_selectedInstance->name()),
+tr("Are you sure you want to delete \"%1\"?").arg(m_selectedInstance->name()),
 QMessageBox::Warning, QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
 ->exec();
 if (response != QMessageBox::Yes || !checkLinkedInstances(id, this, tr("Deleting")))
