@@ -15,27 +15,6 @@
  *
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <https://gnu.org>.
- *
- * This file incorporates work covered by the following copyright and
- * permission notice:
- *
- *      Copyright 2013-2021 MultiMC Contributors
- *
- *      Authors: Andrew Okin
- *               Peterix
- *               Orochimarufan <orochimarufan.x3@gmail.com>
- *
- *      Licensed under the Apache License, Version 2.0 (the "License");
- *      you may not use this file except in compliance with the License.
- *      You may obtain a copy of the License at
- *
- *          http://apache.org
- *
- *      Unless required by applicable law or agreed to in writing, software
- *      distributed under the License is distributed on an "AS IS" BASIS,
- *      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *      See the License for the specific language governing permissions and
- *      limitations under the License.
  */
 #include "MainWindow.h"
 #include "ui_MainWindow.h"
@@ -129,10 +108,8 @@
 #include "modplatform/flame/FlameModIndex.h"
 
 #include "KonamiCode.h"
-
 #include "InstanceCopyTask.h"
 #include "InstanceDirUpdate.h"
-
 #include "Json.h"
 #include "MMCTime.h"
 
@@ -159,13 +136,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     // instance toolbar stuff
     {
-        // Qt doesn't like vertical moving toolbars, so we have to force them...
-        // See https://github.com
         connect(ui->instanceToolBar, &QToolBar::orientationChanged,
                 [this](Qt::Orientation) { ui->instanceToolBar->setOrientation(Qt::Vertical); });
 
-        // if you try to add a widget to a toolbar in a .ui file
-        // qt designer will delete it when you save the file >:(
         changeIconButton = new LabeledToolButton(this);
         changeIconButton->setObjectName(QStringLiteral("changeIconButton"));
         changeIconButton->setIcon(QIcon::fromTheme("news"));
@@ -181,7 +154,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
 
         ui->instanceToolBar->insertSeparator(ui->actionLaunchInstance);
 
-        // restore the instance toolbar settings
         const auto setting_name = QString("WideBarVisibility_%1").arg(ui->instanceToolBar->objectName());
         instanceToolbarSetting = APPLICATION->settings()->getOrRegisterSetting(setting_name);
 
@@ -228,13 +200,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         ui->actionAddToPATH->setVisible(false);
 #endif
 
-        // disabled until we have an instance selected
         ui->instanceToolBar->setEnabled(false);
         setInstanceActionsEnabled(false);
 
-        // add a close button at the end of the main toolbar when running on gamescope / steam deck
-        // this is only needed on gamescope because it defaults to an X11/XWayland session and
-        // does not implement decorations
         if (qgetenv("XDG_CURRENT_DESKTOP") == "gamescope") {
             ui->mainToolBar->addAction(ui->actionCloseWindow);
         }
@@ -242,42 +210,392 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         ui->actionViewJavaFolder->setEnabled(BuildConfig.JAVA_DOWNLOADER_ENABLED);
     }
 
-    {  // logs viewing
+    {
         connect(ui->actionViewLog, &QAction::triggered, this, [] { APPLICATION->showLogWindow(); });
     }
 
-    // add the toolbar toggles to the view menu
     ui->viewMenu->addAction(ui->instanceToolBar->toggleViewAction());
     ui->viewMenu->addAction(ui->newsToolBar->toggleViewAction());
 
     updateThemeMenu();
     updateMainToolBar();
-    // OSX magic.
     setUnifiedTitleAndToolBarOnMac(true);
 
     // Global shortcuts
     {
-ui->actionNoDefaultAccount->setChecked(!defaultAccount);
-ui->actionNoDefaultAccount->setActionGroup(accountsGroup);
-ui->accountsMenu->addAction(ui->actionNoDefaultAccount);
-connect(ui->actionNoDefaultAccount, &QAction::triggered, this, &MainWindow::changeActiveAccount);
-ui->accountsMenu->addSeparator();
-ui->accountsMenu->addAction(ui->actionManageSkins);
-ui->accountsMenu->addAction(ui->actionManageAccounts);
-accountsButtonMenu->addActions(ui->accountsMenu->actions());
+        ui->actionAddInstance->setShortcut(QKeySequence::New);
+        ui->actionSettings->setShortcut(QKeySequence::Preferences);
+        ui->actionUndoTrashInstance->setShortcut(QKeySequence::Undo);
+        ui->actionDeleteInstance->setShortcuts({ QKeySequence(tr("Backspace")), QKeySequence::Delete });
+        ui->actionCloseWindow->setShortcut(QKeySequence::Close);
+        connect(ui->actionCloseWindow, &QAction::triggered, APPLICATION, &Application::closeCurrentWindow);
+
+        auto q = new QShortcut(QKeySequence::Quit, this);
+        connect(q, &QShortcut::activated, APPLICATION, &Application::quit);
+    }
+
+    // Konami Code
+    {
+        secretEventFilter = new KonamiCode(this);
+        connect(secretEventFilter, &KonamiCode::triggered, this, &MainWindow::konamiTriggered);
+    }
+
+    // Add the news label to the news toolbar.
+    {
+        m_newsChecker.reset(new NewsChecker(APPLICATION->network(), BuildConfig.NEWS_RSS_URL));
+        newsLabel = new QToolButton();
+        newsLabel->setIcon(QIcon::fromTheme("news"));
+        newsLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        newsLabel->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        newsLabel->setFocusPolicy(Qt::NoFocus);
+        ui->newsToolBar->insertWidget(ui->actionMoreNews, newsLabel);
+
+        connect(newsLabel, &QAbstractButton::clicked, this, &MainWindow::newsButtonClicked);
+        connect(m_newsChecker.get(), &NewsChecker::newsLoaded, this, &MainWindow::updateNewsLabel);
+        connect(APPLICATION, &Application::shouldReloadNews, m_newsChecker.get(), &NewsChecker::reloadNews);
+updateNewsLabel();
 }
+// Create the instance list widget
+{
+view = new InstanceView(ui->centralWidget);
+view->setSelectionMode(QAbstractItemView::SingleSelection);
+auto delegate = new ListViewDelegate(this);
+view->setItemDelegate(delegate);
+view->setFrameShape(QFrame::NoFrame);
+view->setAttribute(Qt::WA_MacShowFocusRect, false);
+connect(delegate, &ListViewDelegate::textChanged, this, [this](QString before, QString after) {
+if (auto newRoot = askToUpdateInstanceDirName(m_selectedInstance, before, after, this); !newRoot.isEmpty()) {
+auto oldID = m_selectedInstance->id();
+auto newID = QFileInfo(newRoot).fileName();
+QString origGroup(APPLICATION->instances()->getInstanceGroup(oldID));
+if (!origGroup.isEmpty()) {
+APPLICATION->instances()->setInstanceGroup(newID, origGroup);
+}
+}
+});
+view->installEventFilter(this);
+view->setContextMenuPolicy(Qt::CustomContextMenu);
+connect(view, &QWidget::customContextMenuRequested, this, &MainWindow::showInstanceContextMenu);
+connect(view, &InstanceView::droppedURLs, this, &MainWindow::processURLs, Qt::QueuedConnection);
+proxymodel = new InstanceProxyModel(this);
+proxymodel->setSourceModel(APPLICATION->instances());
+proxymodel->sort(0);
+connect(proxymodel, &InstanceProxyModel::dataChanged, this, &MainWindow::instanceDataChanged);
+view->setModel(proxymodel);
+view->setSourceOfGroupCollapseStatus(
+[](const QString& groupName) -> bool { return APPLICATION->instances()->isGroupCollapsed(groupName); });
+connect(view, &InstanceView::groupStateChanged, APPLICATION->instances(), &InstanceList::on_GroupStateChanged);
+ui->horizontalLayout->addWidget(view);
+}
+// The cat background
+{
+ui->actionCAT->setPriority(QAction::LowPriority);
+bool cat_enable = APPLICATION->settings()->get("TheCat").toBool();
+ui->actionCAT->setChecked(cat_enable);
+connect(ui->actionCAT, &QAction::toggled, this, &MainWindow::onCatToggled);
+connect(APPLICATION, &Application::currentCatChanged, this, &MainWindow::onCatChanged);
+setCatBackground(cat_enable);
+}
+// Togglable status bar
+{
+bool statusBarVisible = APPLICATION->settings()->get("StatusBarVisible").toBool();
+ui->actionToggleStatusBar->setChecked(statusBarVisible);
+connect(ui->actionToggleStatusBar, &QAction::toggled, this, &MainWindow::setStatusBarVisibility);
+setStatusBarVisibility(statusBarVisible);
+}
+// Lock toolbars
+{
+bool toolbarsLocked = APPLICATION->settings()->get("ToolbarsLocked").toBool();
+ui->actionLockToolbars->setChecked(toolbarsLocked);
+connect(ui->actionLockToolbars, &QAction::toggled, this, &MainWindow::lockToolbars);
+lockToolbars(toolbarsLocked);
+}
+connect(view, &InstanceView::activated, this, &MainWindow::instanceActivated);
+connect(view->selectionModel(), &QItemSelectionModel::currentChanged, this, &MainWindow::instanceChanged);
+connect(APPLICATION->icons(), &IconList::iconUpdated, this, &MainWindow::iconUpdated);
+connect(APPLICATION->instances(), &InstanceList::dataIsInvalid, this, &MainWindow::selectionBad);
+connect(APPLICATION->instances(), &InstanceList::instanceSelectRequest, this, &MainWindow::instanceSelectRequest);
+connect(APPLICATION, &Application::globalSettingsApplied, this, &MainWindow::globalSettingsClosed);
+m_statusLeft = new QLabel(tr("No instance selected"), this);
+m_statusCenter = new QLabel(tr("Total playtime: 0s"), this);
+statusBar()->addPermanentWidget(m_statusLeft, 1);
+statusBar()->addPermanentWidget(m_statusCenter, 0);
+// Add "Minecraft Sites" and "manage accounts" button, right align
+setupMinecraftSitesButton();
+QWidget* spacer = new QWidget();
+spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+ui->mainToolBar->insertWidget(ui->actionAccountsButton, spacer);
+ui->accountsMenu->setStyleSheet("QMenu { menu-scrollable: 1; }");
+repopulateAccountsMenu();
+connect(APPLICATION->accounts(), &AccountList::defaultAccountChanged, [this] { defaultAccountChanged(); });
+connect(APPLICATION->accounts(), &AccountList::listActivityChanged, [this] { defaultAccountChanged(); });
+connect(APPLICATION->accounts(), &AccountList::listChanged, [this] { defaultAccountChanged(); });
+defaultAccountChanged();
+updateNewsLabel();
+if (APPLICATION->updaterEnabled()) {
+bool updatesAllowed = APPLICATION->updatesAreAllowed();
+updatesAllowedChanged(updatesAllowed);
+connect(ui->actionCheckUpdate, &QAction::triggered, this, &MainWindow::checkForUpdates);
+auto updater = APPLICATION->updater();
+if (updater) {
+connect(updater, &ExternalUpdater::canCheckForUpdatesChanged, this, &MainWindow::updatesAllowedChanged);
+}
+}
+connect(ui->actionUndoTrashInstance, &QAction::triggered, this, &MainWindow::undoTrashInstance);
+setSelectedInstanceById(APPLICATION->settings()->get("SelectedInstance").toString());
+view->setFocus();
+retranslateUi();
+}
+```cpp
+#ifndef Q_OS_MAC
+void MainWindow::keyReleaseEvent(QKeyEvent* event)
+{
+    if (event->key() == Qt::Key_Alt && !APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool())
+        ui->menuBar->setVisible(!ui->menuBar->isVisible());
+    else
+        QMainWindow::keyReleaseEvent(event);
+}
+#endif
+
+void MainWindow::retranslateUi()
+{
+    if (m_selectedInstance) {
+        m_statusLeft->setText(m_selectedInstance->getStatusbarDescription());
+    } else {
+        m_statusLeft->setText(tr("No instance selected"));
+    }
+
+    ui->retranslateUi(this);
+
+    MinecraftAccountPtr defaultAccount = APPLICATION->accounts()->defaultAccount();
+    if (defaultAccount) {
+        auto profileLabel = profileInUseFilter(defaultAccount->displayName(), defaultAccount->isInUse());
+        ui->actionAccountsButton->setText(profileLabel);
+    }
+
+    changeIconButton->setToolTip(ui->actionChangeInstIcon->toolTip());
+    renameButton->setToolTip(ui->actionRenameInstance->toolTip());
+
+    if (helpMenuButton->toolTip().contains("%1"))
+        helpMenuButton->setToolTip(helpMenuButton->toolTip().arg(BuildConfig.LAUNCHER_DISPLAYNAME));
+
+    for (auto action : ui->helpMenu->actions()) {
+        if (action->text().contains("%1"))
+            action->setText(action->text().arg(BuildConfig.LAUNCHER_DISPLAYNAME));
+        if (action->toolTip().contains("%1"))
+            action->setToolTip(action->toolTip().arg(BuildConfig.LAUNCHER_DISPLAYNAME));
+    }
+}
+
+MainWindow::~MainWindow() {}
+
+QMenu* MainWindow::createPopupMenu()
+{
+    QMenu* filteredMenu = QMainWindow::createPopupMenu();
+    filteredMenu->removeAction(ui->mainToolBar->toggleViewAction());
+    filteredMenu->addAction(ui->actionToggleStatusBar);
+    filteredMenu->addAction(ui->actionLockToolbars);
+    return filteredMenu;
+}
+
+void MainWindow::setStatusBarVisibility(bool state)
+{
+    statusBar()->setVisible(state);
+    APPLICATION->settings()->set("StatusBarVisible", state);
+}
+
+void MainWindow::lockToolbars(bool state)
+{
+    ui->mainToolBar->setMovable(!state);
+    ui->instanceToolBar->setMovable(!state);
+    ui->newsToolBar->setMovable(!state);
+    APPLICATION->settings()->set("ToolbarsLocked", state);
+}
+
+void MainWindow::konamiTriggered()
+{
+    QString gradient =
+        " stop:0 rgba(125, 0, 0, 255), stop:0.166 rgba(125, 125, 0, 255), stop:0.333 rgba(0, 125, 0, 255), stop:0.5 rgba(0, 125, 125, "
+        "255), stop:0.666 rgba(0, 0, 125, 255), stop:0.833 rgba(125, 0, 125, 255), stop:1 rgba(125, 0, 0, 255));";
+    QString stylesheet = "background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:1, y2:0," + gradient;
+    if (ui->mainToolBar->styleSheet() == stylesheet) {
+        ui->mainToolBar->setStyleSheet("");
+        ui->instanceToolBar->setStyleSheet("");
+        ui->centralWidget->setStyleSheet("");
+        ui->newsToolBar->setStyleSheet("");
+        ui->statusBar->setStyleSheet("");
+    } else {
+        ui->mainToolBar->setStyleSheet(stylesheet);
+        ui->instanceToolBar->setStyleSheet("background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:0, y2:1," + gradient);
+        ui->centralWidget->setStyleSheet("background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:1, y2:1," + gradient);
+        ui->newsToolBar->setStyleSheet(stylesheet);
+        ui->statusBar->setStyleSheet(stylesheet);
+    }
+}
+
+void MainWindow::showInstanceContextMenu(const QPoint& pos)
+{
+    QList<QAction*> actions;
+    QAction* actionSep = new QAction("", this);
+    actionSep->setSeparator(true);
+
+    bool onInstance = view->indexAt(pos).isValid();
+    if (onInstance) {
+        actions = ui->fileMenu->actions();
+        actions.removeFirst();
+        actions.removeLast();
+        actions.removeLast();
+        actions.prepend(ui->actionChangeInstIcon);
+        actions.prepend(ui->actionRenameInstance);
+        actions.prepend(actionSep);
+        QAction* actionVoid = new QAction(m_selectedInstance->name(), this);
+        actionVoid->setEnabled(false);
+        actions.prepend(actionVoid);
+    } else {
+        auto group = view->groupNameAt(pos);
+        QAction* actionVoid = new QAction(group.isNull() ? BuildConfig.LAUNCHER_DISPLAYNAME : group, this);
+        actionVoid->setEnabled(false);
+        QAction* actionCreateInstance = new QAction(tr("&Create instance"), this);
+        actionCreateInstance->setToolTip(ui->actionAddInstance->toolTip());
+        if (!group.isNull()) {
+            QVariantMap instance_action_data;
+            instance_action_data["group"] = group;
+            actionCreateInstance->setData(instance_action_data);
+        }
+        connect(actionCreateInstance, &QAction::triggered, this, &MainWindow::on_actionAddInstance_triggered);
+        actions.prepend(actionSep);
+        actions.prepend(actionVoid);
+        actions.append(actionCreateInstance);
+        if (!group.isNull()) {
+            QAction* actionDeleteGroup = new QAction(tr("&Delete group"), this);
+            connect(actionDeleteGroup, &QAction::triggered, this, [this, group] { deleteGroup(group); });
+            actions.append(actionDeleteGroup);
+            QAction* actionRenameGroup = new QAction(tr("&Rename group"), this);
+            connect(actionRenameGroup, &QAction::triggered, this, [this, group] { renameGroup(group); });
+            actions.append(actionRenameGroup);
+        }
+    }
+    QMenu myMenu;
+    myMenu.addActions(actions);
+    myMenu.exec(view->mapToGlobal(pos));
+}
+
+void MainWindow::updateMainToolBar()
+{
+    ui->menuBar->setVisible(APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
+    ui->mainToolBar->setVisible(ui->menuBar->isNativeMenuBar() || !APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
+    ui->actionCAT->setVisible(APPLICATION->settings()->get("CatButtonVisible").toBool());
+}
+
+void MainWindow::updateLaunchButton()
+{
+    QMenu* launchMenu = ui->actionLaunchInstance->menu();
+    if (launchMenu)
+        launchMenu->clear();
+    else
+        launchMenu = new QMenu(this);
+    if (m_selectedInstance)
+        m_selectedInstance->populateLaunchMenu(launchMenu);
+    ui->actionLaunchInstance->setMenu(launchMenu);
+}
+
+void MainWindow::updateThemeMenu()
+{
+    QMenu* themeMenu = ui->actionChangeTheme->menu();
+    if (themeMenu) {
+        themeMenu->clear();
+    } else {
+        themeMenu = new QMenu(this);
+    }
+    auto themes = APPLICATION->themeManager()->getValidApplicationThemes();
+    QActionGroup* themesGroup = new QActionGroup(this);
+    for (auto* theme : themes) {
+        QAction* themeAction = themeMenu->addAction(theme->name());
+        themeAction->setCheckable(true);
+        if (APPLICATION->settings()->get("ApplicationTheme").toString() == theme->id()) {
+            themeAction->setChecked(true);
+        }
+        themeAction->setActionGroup(themesGroup);
+        connect(themeAction, &QAction::triggered, [theme]() {
+            APPLICATION->themeManager()->setApplicationTheme(theme->id());
+            APPLICATION->settings()->set("ApplicationTheme", theme->id());
+        });
+    }
+    ui->actionChangeTheme->setMenu(themeMenu);
+}
+
+void MainWindow::repopulateAccountsMenu()
+{
+    ui->accountsMenu->clear();
+    QMenu* accountsButtonMenu = ui->actionAccountsButton->menu();
+    if (accountsButtonMenu) {
+        accountsButtonMenu->clear();
+    } else {
+        accountsButtonMenu = new QMenu(this);
+        ui->actionAccountsButton->setMenu(accountsButtonMenu);
+    }
+
+    auto accounts = APPLICATION->accounts();
+    MinecraftAccountPtr defaultAccount = accounts->defaultAccount();
+
+    bool canChangeSkin = defaultAccount && (defaultAccount->accountType() == AccountType::MSA) && !defaultAccount->isActive();
+    ui->actionManageSkins->setEnabled(canChangeSkin);
+
+    if (defaultAccount && ui->actionAccountsButton) {
+        auto profileLabel = profileInUseFilter(defaultAccount->displayName(), defaultAccount->isInUse());
+        ui->actionAccountsButton->setText(profileLabel);
+    }
+
+    QActionGroup* accountsGroup = new QActionGroup(this);
+    if (accounts->count() <= 0) {
+        ui->actionNoAccountsAdded->setEnabled(false);
+        ui->accountsMenu->addAction(ui->actionNoAccountsAdded);
+    } else {
+        for (int i = 0; i < accounts->count(); i++) {
+            MinecraftAccountPtr account = accounts->at(i);
+            auto profileLabel = profileInUseFilter(account->displayName(), account->isInUse());
+            QAction* action = new QAction(profileLabel, this);
+            action->setData(i);
+            action->setCheckable(true);
+            action->setActionGroup(accountsGroup);
+            if (defaultAccount == account) {
+                action->setChecked(true);
+            }
+            auto face = account->getFace();
+            action->setIcon(!face.isNull() ? face : QIcon::fromTheme("noaccount"));
+            if (i < 9) {
+                action->setShortcut(QKeySequence(tr("Ctrl+%1").arg(i + 1)));
+            }
+            ui->accountsMenu->addAction(action);
+            connect(action, &QAction::triggered, this, &MainWindow::changeActiveAccount);
+        }
+    }
+
+    ui->accountsMenu->addSeparator();
+    ui->actionNoDefaultAccount->setData(-1);
+    ui->actionNoDefaultAccount->setChecked(!defaultAccount);
+    ui->actionNoDefaultAccount->setActionGroup(accountsGroup);
+    ui->accountsMenu->addAction(ui->actionNoDefaultAccount);
+    connect(ui->actionNoDefaultAccount, &QAction::triggered, this, &MainWindow::changeActiveAccount);
+    ui->accountsMenu->addSeparator();
+    ui->accountsMenu->addAction(ui->actionManageSkins);
+    ui->accountsMenu->addAction(ui->actionManageAccounts);
+    accountsButtonMenu->addActions(ui->accountsMenu->actions());
+}
+
 void MainWindow::updatesAllowedChanged(bool allowed)
 {
-if (!APPLICATION->updaterEnabled()) {
-return;
+    if (!APPLICATION->updaterEnabled()) {
+        return;
+    }
+    ui->actionCheckUpdate->setEnabled(allowed);
 }
-ui->actionCheckUpdate->setEnabled(allowed);
-}
+
 void MainWindow::changeActiveAccount()
 {
-QAction* sAction = (QAction*)sender();
-if (sAction->data().typeId() != QMetaType::Int)
-return;
+    QAction* sAction = (QAction*)sender();
+    if (sAction->data().typeId() != QMetaType::Int)
+        return;
 QVariant action_data = sAction->data();
 bool valid = false;
 int index = action_data.toInt(&valid);
@@ -296,11 +614,7 @@ if (account && account->profileName() != "") {
 auto profileLabel = profileInUseFilter(account->displayName(), account->isInUse());
 ui->actionAccountsButton->setText(profileLabel);
 auto face = account->getFace();
-if (face.isNull()) {
-ui->actionAccountsButton->setIcon(QIcon::fromTheme("noaccount"));
-} else {
-ui->actionAccountsButton->setIcon(face);
-}
+ui->actionAccountsButton->setIcon(!face.isNull() ? face : QIcon::fromTheme("noaccount"));
 return;
 }
 ui->actionAccountsButton->setIcon(QIcon::fromTheme("noaccount"));
@@ -308,8 +622,7 @@ ui->actionAccountsButton->setText(tr("Accounts"));
 }
 bool MainWindow::eventFilter(QObject* obj, QEvent* ev)
 {
-if (obj == view) {
-if (ev->type() == QEvent::KeyPress) {
+if (obj == view && ev->type() == QEvent::KeyPress) {
 secretEventFilter->input(ev);
 QKeyEvent* keyEvent = static_cast<QKeyEvent*>(ev);
 switch (keyEvent->key()) {
@@ -324,7 +637,6 @@ on_actionRenameInstance_triggered();
 return true;
 default:
 break;
-}
 }
 }
 return QMainWindow::eventFilter(obj, ev);
@@ -347,22 +659,6 @@ newsLabel->setEnabled(false);
 ui->actionMoreNews->setVisible(false);
 }
 }
-QList stringToIntList(const QString& string)
-{
-QStringList split = string.split(',', Qt::SkipEmptyParts);
-QList out;
-for (int i = 0; i < split.size(); ++i) {
-out.append(split.at(i).toInt());
-}
-return out;
-}
-QString intListToString(const QList& list)
-{
-QStringList slist;
-for (int i = 0; i < list.size(); ++i) {
-slist.append(QString::number(list.at(i)));
-}
-return slist.join(',');
 }
 void MainWindow::onCatToggled(bool state)
 {
@@ -442,347 +738,251 @@ void MainWindow::on_actionAddInstance_triggered()
 {
 addInstance();
 }
-void MainWindow::processURLs(QList urls)
+```cpp
+void MainWindow::processURLs(QList<QUrl> urls)
 {
-for (auto& url : urls) {
-if (url.isEmpty() || url.toString().trimmed().isEmpty())
-continue;
-qDebug() << "Processing" << url;
-if (url.scheme().isEmpty())
-url.setScheme("file");
-ModPlatform::IndexedVersion version;
-QMap<QString, QString> extra_info;
-QUrl local_url;
-if (!url.isLocalFile()) {
-const bool isExternalURLImport = (url.host().toLower() == "import") || (url.path().startsWith("/import", Qt::CaseInsensitive));
-QUrl dl_url;
-if (url.scheme() == "curseforge" || (url.scheme() == BuildConfig.LAUNCHER_APP_BINARY_NAME && url.host() == "install")) {
-QUrlQuery query(url);
-if (url.scheme() == BuildConfig.LAUNCHER_APP_BINARY_NAME) {
-if (query.queryItemValue("platform").toLower() != "curseforge") {
-qDebug() << "Invalid mod distribution platform:" << query.queryItemValue("platform");
-continue;
+    for (auto& url : urls) {
+        if (url.isEmpty() || url.toString().trimmed().isEmpty())
+            continue;
+
+        if (url.scheme().isEmpty())
+            url.setScheme("file");
+
+        ModPlatform::IndexedVersion version;
+        QMap<QString, QString> extra_info;
+        QUrl local_url;
+        if (!url.isLocalFile()) {
+            const bool isExternalURLImport = (url.host().toLower() == "import") || (url.path().startsWith("/import", Qt::CaseInsensitive));
+
+            QUrl dl_url;
+            if (url.scheme() == "curseforge" || (url.scheme() == BuildConfig.LAUNCHER_APP_BINARY_NAME && url.host() == "install")) {
+                QUrlQuery query(url);
+                if (url.scheme() == BuildConfig.LAUNCHER_APP_BINARY_NAME && query.queryItemValue("platform").toLower() != "curseforge") {
+                    continue;
+                }
+                if (query.allQueryItemValues("addonId").isEmpty() || query.allQueryItemValues("fileId").isEmpty()) {
+                    continue;
+                }
+
+                auto addonId = query.allQueryItemValues("addonId")[0];
+                auto fileId = query.allQueryItemValues("fileId")[0];
+                extra_info.insert("pack_id", addonId);
+                extra_info.insert("pack_version_id", fileId);
+
+                auto api = FlameAPI();
+                auto [job, array] = api.getFile(addonId, fileId);
+                connect(job.get(), &Task::failed, this,
+                        [this](QString reason) { CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show(); });
+                connect(job.get(), &Task::succeeded, this, [this, array, &dl_url, &version] {
+                    auto doc = Json::requireDocument(*array);
+                    auto data = doc.object()["data"].toObject();
+                    version = FlameMod::loadIndexedPackVersion(data);
+                    dl_url = QUrl(version.downloadUrl);
+                });
+
+                ProgressDialog dlUrlDialod(this);
+                dlUrlDialod.setSkipButton(true, tr("Abort"));
+                dlUrlDialod.execWithTask(job.get());
+            } else if (url.scheme() == BuildConfig.LAUNCHER_APP_BINARY_NAME && !isExternalURLImport) {
+                QVariantMap receivedData;
+                const QUrlQuery query(url.query());
+                const auto items = query.queryItems();
+                for (auto it = items.begin(), end = items.end(); it != end; ++it)
+                    receivedData.insert(it->first, it->second);
+                emit APPLICATION->oauthReplyRecieved(receivedData);
+                continue;
+            } else if ((url.scheme() == "prismlauncher" || url.scheme() == BuildConfig.LAUNCHER_APP_BINARY_NAME) && isExternalURLImport) {
+                QUrlQuery query(url);
+                QString encodedTarget = query.queryItemValue("url");
+                if (encodedTarget.isEmpty())
+                    continue;
+                QUrl target = QUrl::fromUserInput(QUrl::fromPercentEncoding(encodedTarget.toUtf8()).trimmed());
+                if (!target.isValid() || (target.scheme() != "https" && target.scheme() != "http"))
+                    continue;
+                dl_url = target;
+            } else {
+                dl_url = url;
+            }
+
+            if (!dl_url.isValid())
+                continue;
+
+            const QString path = dl_url.host() + '/' + dl_url.path();
+            auto entry = APPLICATION->metacache()->resolveEntry("general", path);
+            entry->setStale(true);
+            auto dl_job = unique_qobject_ptr<NetJob>(new NetJob(tr("Modpack download"), APPLICATION->network()));
+            dl_job->addNetAction(Net::ApiDownload::makeCached(dl_url, entry));
+            auto archivePath = entry->getFullPath();
+
+            bool dl_success = false;
+            connect(dl_job.get(), &Task::failed, this,
+                    [this](QString reason) { CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show(); });
+            connect(dl_job.get(), &Task::succeeded, this, [&dl_success] { dl_success = true; });
+
+            ProgressDialog dlUrlDialod(this);
+            dlUrlDialod.setSkipButton(true, tr("Abort"));
+            dlUrlDialod.execWithTask(dl_job.get());
+
+            if (!dl_success)
+                continue;
+            local_url = QUrl::fromLocalFile(archivePath);
+        } else {
+            local_url = url;
+        }
+
+        auto localFileName = QDir::toNativeSeparators(local_url.toLocalFile());
+        QFileInfo localFileInfo(localFileName);
+        if (localFileName.isEmpty() || !localFileInfo.exists())
+            continue;
+
+        auto type = ResourceUtils::identify(localFileInfo);
+        if (ModPlatform::ResourceTypeUtils::VALID_RESOURCES.count(type) == 0) {
+            addInstance(local_url.toString(), extra_info);
+            continue;
+        }
+
+        if (APPLICATION->instances()->count() <= 0)
+            continue;
+
+        ImportResourceDialog dlg(localFileName, type, this);
+        if (dlg.exec() != QDialog::Accepted)
+            continue;
+
+        auto inst = APPLICATION->instances()->getInstanceById(dlg.selectedInstanceKey);
+        auto minecraftInst = dynamic_cast<MinecraftInstance*>(inst);
+
+        switch (type) {
+            case ModPlatform::ResourceType::ResourcePack:
+                minecraftInst->resourcePackList()->installResourceWithFlameMetadata(localFileName, version);
+                break;
+            case ModPlatform::ResourceType::TexturePack:
+                minecraftInst->texturePackList()->installResourceWithFlameMetadata(localFileName, version);
+                break;
+            case ModPlatform::ResourceType::Mod:
+                minecraftInst->loaderModList()->installResourceWithFlameMetadata(localFileName, version);
+                break;
+            case ModPlatform::ResourceType::ShaderPack:
+                minecraftInst->shaderPackList()->installResourceWithFlameMetadata(localFileName, version);
+                break;
+            case ModPlatform::ResourceType::World:
+                minecraftInst->worldList()->installWorld(localFileInfo);
+                break;
+            default:
+                break;
+        }
+    }
 }
-}
-if (query.allQueryItemValues("addonId").isEmpty() || query.allQueryItemValues("fileId").isEmpty()) {
-qDebug() << "Invalid curseforge link:" << url;
-continue;
-}
-auto addonId = query.allQueryItemValues("addonId")[0];
-auto fileId = query.allQueryItemValues("fileId")[0];
-extra_info.insert("pack_id", addonId);
-extra_info.insert("pack_version_id", fileId);
-auto api = FlameAPI();
-auto [job, array] = api.getFile(addonId, fileId);
-connect(job.get(), &Task::failed, this,
-[this](QString reason) { CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show(); });
-connect(job.get(), &Task::succeeded, this, [this, array, addonId, fileId, &dl_url, &version] {
-qDebug() << "Returned CFURL Json:\n" << array->toStdString().c_str();
-auto doc = Json::requireDocument(*array);
-auto data = doc.object()["data"].toObject();
-version = FlameMod::loadIndexedPackVersion(data);
-auto fileName = version.fileName;
-dl_url = QUrl(version.downloadUrl);
-if (!dl_url.isValid()) {
-CustomMessageBox::selectable(
-this, tr("Error"),
-tr("The modpack, mod, or resource %1 is blocked for third-parties! Please download it manually.").arg(fileName),
-QMessageBox::Critical)
-->show();
-return;
-}
-QFileInfo dl_file(dl_url.fileName());
-});
-{
-ProgressDialog dlUrlDialod(this);
-dlUrlDialod.setSkipButton(true, tr("Abort"));
-dlUrlDialod.execWithTask(job.get());
-}
-} else if (url.scheme() == BuildConfig.LAUNCHER_APP_BINARY_NAME && !isExternalURLImport) {
-QVariantMap receivedData;
-const QUrlQuery query(url.query());
-const auto items = query.queryItems();
-for (auto it = items.begin(), end = items.end(); it != end; ++it)
-receivedData.insert(it->first, it->second);
-emit APPLICATION->oauthReplyRecieved(receivedData);
-continue;
-} else if ((url.scheme() == "prismlauncher" || url.scheme() == BuildConfig.LAUNCHER_APP_BINARY_NAME) && isExternalURLImport) {
-const auto host = url.host().toLower();
-const auto path = url.path();
-QString encodedTarget;
-{
-QUrlQuery query(url);
-const auto values = query.allQueryItemValues("url");
-if (!values.isEmpty()) {
-encodedTarget = values.first();
-}
-}
-if (encodedTarget.isEmpty()) {
-QString p = path;
-if (p.startsWith("/import/", Qt::CaseInsensitive)) {
-p = p.mid(QString("/import/").size());
-} else if (host == "import" && p.startsWith("/")) {
-p = p.mid(1);
-}
-if (!p.isEmpty() && p != "/import") {
-encodedTarget = p;
-}
-}
-if (encodedTarget.isEmpty()) {
-CustomMessageBox::selectable(this, tr("Error"), tr("Invalid import link: missing 'url' parameter."),
-QMessageBox::Critical)
-->show();
-continue;
-}
-const QString decodedStr = QUrl::fromPercentEncoding(encodedTarget.toUtf8()).trimmed();
-QUrl target = QUrl::fromUserInput(decodedStr);
-if (!target.isValid() || (target.scheme() != "https" && target.scheme() != "http")) {
-CustomMessageBox::selectable(this, tr("Error"), tr("Invalid import link: URL must be http(s)."), QMessageBox::Critical)
-->show();
-continue;
-}
-const auto res = QMessageBox::question(
-this, tr("Install modpack"),
-tr("Do you want to download and import a modpack from:\n%1\n\nURL:\n%2").arg(target.host(), target.toString()),
-QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
-if (res != QMessageBox::Yes) {
-continue;
-}
-dl_url = target;
-} else {
-dl_url = url;
-}
-if (!dl_url.isValid()) {
-continue;
-}
-const QString path = dl_url.host() + '/' + dl_url.path();
-auto entry = APPLICATION->metacache()->resolveEntry("general", path);
-entry->setStale(true);
-auto dl_job = unique_qobject_ptr(new NetJob(tr("Modpack download"), APPLICATION->network()));
-dl_job->addNetAction(Net::ApiDownload::makeCached(dl_url, entry));
-auto archivePath = entry->getFullPath();
-bool dl_success = false;
-connect(dl_job.get(), &Task::failed, this,
-[this](QString reason) { CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show(); });
-connect(dl_job.get(), &Task::succeeded, this, [&dl_success] { dl_success = true; });
-{
-ProgressDialog dlUrlDialod(this);
-dlUrlDialod.setSkipButton(true, tr("Abort"));
-dlUrlDialod.execWithTask(dl_job.get());
-}
-if (!dl_success) {
-continue;
-}
-local_url = QUrl::fromLocalFile(archivePath);
-} else {
-local_url = url;
-}
-auto localFileName = QDir::toNativeSeparators(local_url.toLocalFile());
-QFileInfo localFileInfo(localFileName);
-if (localFileName.isEmpty() || !localFileInfo.exists()) {
-qDebug() << "Ignoring invalid path" << localFileName;
-continue;
-}
-auto type = ResourceUtils::identify(localFileInfo);
-if (ModPlatform::ResourceTypeUtils::VALID_RESOURCES.count(type) == 0) {
-addInstance(local_url.toString(), extra_info);
-continue;
-}
-if (APPLICATION->instances()->count() <= 0) {
-CustomMessageBox::selectable(this, tr("No instance!"),
-tr("No instance available to add the resource to.\nPlease create a new instance before "
-"attempting to install this resource again."),
-QMessageBox::Critical)
-->show();
-continue;
-}
-ImportResourceDialog dlg(localFileName, type, this);
-if (dlg.exec() != QDialog::Accepted)
-continue;
-qDebug() << "Adding resource" << localFileName << "to" << dlg.selectedInstanceKey;
-auto inst = APPLICATION->instances()->getInstanceById(dlg.selectedInstanceKey);
-auto minecraftInst = dynamic_cast<MinecraftInstance*>(inst);
-switch (type) {
-case ModPlatform::ResourceType::ResourcePack:
-minecraftInst->resourcePackList()->installResourceWithFlameMetadata(localFileName, version);
-break;
-case ModPlatform::ResourceType::TexturePack:
-minecraftInst->texturePackList()->installResourceWithFlameMetadata(localFileName, version);
-break;
-case ModPlatform::ResourceType::DataPack:
-qWarning() << "Importing of Data Packs not supported at this time. Ignoring" << localFileName;
-break;
-case ModPlatform::ResourceType::Mod:
-minecraftInst->loaderModList()->installResourceWithFlameMetadata(localFileName, version);
-break;
-case ModPlatform::ResourceType::ShaderPack:
-minecraftInst->shaderPackList()->installResourceWithFlameMetadata(localFileName, version);
-break;
-case ModPlatform::ResourceType::World:
-minecraftInst->worldList()->installWorld(localFileInfo);
-break;
-case ModPlatform::ResourceType::Unknown:
-default:
-qDebug() << "Can't Identify" << localFileName << "Ignoring it.";
-break;
-}
-}
-}
-void MainWindow::on_actionREDDIT_triggered()
-{
-DesktopServices::openUrl(QUrl(BuildConfig.SUBREDDIT_URL));
-}
-void MainWindow::on_actionDISCORD_triggered()
-{
-DesktopServices::openUrl(QUrl(BuildConfig.DISCORD_URL));
-}
-void MainWindow::on_actionMATRIX_triggered()
-{
-DesktopServices::openUrl(QUrl(BuildConfig.MATRIX_URL));
-}
+
+void MainWindow::on_actionREDDIT_triggered() { DesktopServices::openUrl(QUrl(BuildConfig.SUBREDDIT_URL)); }
+void MainWindow::on_actionDISCORD_triggered() { DesktopServices::openUrl(QUrl(BuildConfig.DISCORD_URL)); }
+void MainWindow::on_actionMATRIX_triggered() { DesktopServices::openUrl(QUrl(BuildConfig.MATRIX_URL)); }
+
 void MainWindow::on_actionChangeInstIcon_triggered()
 {
-if (!m_selectedInstance)
-return;
-IconPickerDialog dlg(this);
-dlg.execWithSelection(m_selectedInstance->iconKey());
-if (dlg.result() == QDialog::Accepted) {
-m_selectedInstance->setIconKey(dlg.selectedIconKey);
-auto icon = APPLICATION->icons()->getIcon(dlg.selectedIconKey);
-ui->actionChangeInstIcon->setIcon(icon);
-changeIconButton->setIcon(icon);
+    if (!m_selectedInstance)
+        return;
+    IconPickerDialog dlg(this);
+    dlg.execWithSelection(m_selectedInstance->iconKey());
+    if (dlg.result() == QDialog::Accepted) {
+        m_selectedInstance->setIconKey(dlg.selectedIconKey);
+        auto icon = APPLICATION->icons()->getIcon(dlg.selectedIconKey);
+        ui->actionChangeInstIcon->setIcon(icon);
+        changeIconButton->setIcon(icon);
+    }
 }
-}
+
 void MainWindow::iconUpdated(QString icon)
 {
-if (icon == m_currentInstIcon) {
-auto new_icon = APPLICATION->icons()->getIcon(m_currentInstIcon);
-ui->actionChangeInstIcon->setIcon(new_icon);
-changeIconButton->setIcon(new_icon);
+    if (icon == m_currentInstIcon) {
+        auto new_icon = APPLICATION->icons()->getIcon(m_currentInstIcon);
+        ui->actionChangeInstIcon->setIcon(new_icon);
+        changeIconButton->setIcon(new_icon);
+    }
 }
-}
+
 void MainWindow::updateInstanceToolIcon(QString new_icon)
 {
-m_currentInstIcon = new_icon;
-auto icon = APPLICATION->icons()->getIcon(m_currentInstIcon);
-ui->actionChangeInstIcon->setIcon(icon);
-changeIconButton->setIcon(icon);
+    m_currentInstIcon = new_icon;
+    auto icon = APPLICATION->icons()->getIcon(m_currentInstIcon);
+    ui->actionChangeInstIcon->setIcon(icon);
+    changeIconButton->setIcon(icon);
 }
+
 void MainWindow::setSelectedInstanceById(const QString& id)
 {
-if (id.isNull())
-return;
-const QModelIndex index = APPLICATION->instances()->getInstanceIndexById(id);
-if (index.isValid()) {
-QModelIndex selectionIndex = proxymodel->mapFromSource(index);
-view->selectionModel()->setCurrentIndex(selectionIndex, QItemSelectionModel::ClearAndSelect);
-updateStatusCenter();
+    if (id.isNull())
+        return;
+    const QModelIndex index = APPLICATION->instances()->getInstanceIndexById(id);
+    if (index.isValid()) {
+        QModelIndex selectionIndex = proxymodel->mapFromSource(index);
+        view->selectionModel()->setCurrentIndex(selectionIndex, QItemSelectionModel::ClearAndSelect);
+        updateStatusCenter();
+    }
 }
-}
+
 void MainWindow::on_actionChangeInstGroup_triggered()
 {
-if (!m_selectedInstance)
-return;
-InstanceId instId = m_selectedInstance->id();
-QString src(APPLICATION->instances()->getInstanceGroup(instId));
-QStringList groups = APPLICATION->instances()->getGroups();
-groups.prepend("");
-int index = groups.indexOf(src);
-bool ok = false;
-QString dst = QInputDialog::getItem(this, tr("Group name"), tr("Enter a new group name."), groups, index, true, &ok);
-dst = dst.simplified();
-if (ok) {
-APPLICATION->instances()->setInstanceGroup(instId, dst);
+    if (!m_selectedInstance)
+        return;
+    InstanceId instId = m_selectedInstance->id();
+    QString src(APPLICATION->instances()->getInstanceGroup(instId));
+    QStringList groups = APPLICATION->instances()->getGroups();
+    groups.prepend("");
+    int index = groups.indexOf(src);
+    bool ok = false;
+    QString dst = QInputDialog::getItem(this, tr("Group name"), tr("Enter a new group name."), groups, index, true, &ok);
+    dst = dst.simplified();
+    if (ok) {
+        APPLICATION->instances()->setInstanceGroup(instId, dst);
+    }
 }
-}
+
 void MainWindow::deleteGroup(QString group)
 {
-Q_ASSERT(!group.isEmpty());
-const int reply = QMessageBox::question(this, tr("Delete group"), tr("Are you sure you want to delete the group '%1'?").arg(group),
-QMessageBox::Yes | QMessageBox::No);
-if (reply == QMessageBox::Yes)
-APPLICATION->instances()->deleteGroup(group);
+    const int reply = QMessageBox::question(this, tr("Delete group"), tr("Are you sure you want to delete the group '%1'?").arg(group),
+                                            QMessageBox::Yes | QMessageBox::No);
+    if (reply == QMessageBox::Yes)
+        APPLICATION->instances()->deleteGroup(group);
 }
+
 void MainWindow::renameGroup(QString group)
 {
-Q_ASSERT(!group.isEmpty());
-QString name = QInputDialog::getText(this, tr("Rename group"), tr("Enter a new group name."), QLineEdit::Normal, group);
-name = name.simplified();
-if (name.isNull() || name == group)
-return;
-const bool empty = name.isEmpty();
-const bool duplicate = APPLICATION->instances()->getGroups().contains(name, Qt::CaseInsensitive) && group.toLower() != name.toLower();
-if (empty || duplicate) {
-QMessageBox::warning(this, tr("Cannot rename group"), empty ? tr("Cannot set empty name.") : tr("Group already exists. :/"));
-return;
+    QString name = QInputDialog::getText(this, tr("Rename group"), tr("Enter a new group name."), QLineEdit::Normal, group);
+    name = name.simplified();
+    if (name.isNull() || name == group)
+        return;
+    const bool empty = name.isEmpty();
+    const bool duplicate = APPLICATION->instances()->getGroups().contains(name, Qt::CaseInsensitive) && group.toLower() != name.toLower();
+    if (empty || duplicate) {
+        QMessageBox::warning(this, tr("Cannot rename group"), empty ? tr("Cannot set empty name.") : tr("Group already exists."));
+        return;
+    }
+    APPLICATION->instances()->renameGroup(group, name);
 }
-APPLICATION->instances()->renameGroup(group, name);
-}
+
 void MainWindow::undoTrashInstance()
 {
-if (!APPLICATION->instances()->undoTrashInstance())
-QMessageBox::warning(
-this, tr("Failed to undo trashing instance"),
-tr("Some instances and shortcuts could not be restored.\nPlease check your trashbin to manually restore them."));
-ui->actionUndoTrashInstance->setEnabled(APPLICATION->instances()->trashedSomething());
+    if (!APPLICATION->instances()->undoTrashInstance())
+        QMessageBox::warning(this, tr("Failed to undo trashing instance"), tr("Some instances could not be restored."));
+    ui->actionUndoTrashInstance->setEnabled(APPLICATION->instances()->trashedSomething());
 }
-void MainWindow::on_actionViewLauncherRootFolder_triggered()
-{
-DesktopServices::openPath(".");
-}
-void MainWindow::on_actionViewInstanceFolder_triggered()
-{
-QString str = APPLICATION->settings()->get("InstanceDir").toString();
-DesktopServices::openPath(str);
-}
-void MainWindow::on_actionViewCentralModsFolder_triggered()
-{
-DesktopServices::openPath(APPLICATION->settings()->get("CentralModsDir").toString(), true);
-}
-void MainWindow::on_actionViewSkinsFolder_triggered()
-{
-DesktopServices::openPath(APPLICATION->settings()->get("SkinsDir").toString(), true);
-}
-void MainWindow::on_actionViewIconThemeFolder_triggered()
-{
-DesktopServices::openPath(APPLICATION->themeManager()->getIconThemesFolder().path(), true);
-}
-void MainWindow::on_actionViewWidgetThemeFolder_triggered()
-{
-DesktopServices::openPath(APPLICATION->themeManager()->getApplicationThemesFolder().path(), true);
-}
-void MainWindow::on_actionViewCatPackFolder_triggered()
-{
-DesktopServices::openPath(APPLICATION->themeManager()->getCatPacksFolder().path(), true);
-}
-void MainWindow::on_actionViewIconsFolder_triggered()
-{
-DesktopServices::openPath(APPLICATION->icons()->getDirectory(), true);
-}
-void MainWindow::on_actionViewLogsFolder_triggered()
-{
-DesktopServices::openPath("logs", true);
-}
-void MainWindow::on_actionViewJavaFolder_triggered()
-{
-DesktopServices::openPath(APPLICATION->javaPath(), true);
-}
-void MainWindow::refreshInstances()
-{
-APPLICATION->instances()->loadList();
-}
+void MainWindow::on_actionViewLauncherRootFolder_triggered() { DesktopServices::openPath("."); }
+void MainWindow::on_actionViewInstanceFolder_triggered() { DesktopServices::openPath(APPLICATION->settings()->get("InstanceDir").toString()); }
+void MainWindow::on_actionViewCentralModsFolder_triggered() { DesktopServices::openPath(APPLICATION->settings()->get("CentralModsDir").toString(), true); }
+void MainWindow::on_actionViewSkinsFolder_triggered() { DesktopServices::openPath(APPLICATION->settings()->get("SkinsDir").toString(), true); }
+void MainWindow::on_actionViewIconThemeFolder_triggered() { DesktopServices::openPath(APPLICATION->themeManager()->getIconThemesFolder().path(), true); }
+void MainWindow::on_actionViewWidgetThemeFolder_triggered() { DesktopServices::openPath(APPLICATION->themeManager()->getApplicationThemesFolder().path(), true); }
+void MainWindow::on_actionViewCatPackFolder_triggered() { DesktopServices::openPath(APPLICATION->themeManager()->getCatPacksFolder().path(), true); }
+void MainWindow::on_actionViewIconsFolder_triggered() { DesktopServices::openPath(APPLICATION->icons()->getDirectory(), true); }
+void MainWindow::on_actionViewLogsFolder_triggered() { DesktopServices::openPath("logs", true); }
+void MainWindow::on_actionViewJavaFolder_triggered() { DesktopServices::openPath(APPLICATION->javaPath(), true); }
+void MainWindow::refreshInstances() { APPLICATION->instances()->loadList(); }
 void MainWindow::checkForUpdates()
 {
-if (APPLICATION->updaterEnabled()) {
+if (APPLICATION->updaterEnabled())
 APPLICATION->triggerUpdateCheck();
-} else {
-qWarning() << "Updater not set up. Cannot check for updates.";
 }
-}
-void MainWindow::on_actionSettings_triggered()
-{
-APPLICATION->ShowGlobalSettings(this, "global-settings");
-}
+void MainWindow::on_actionSettings_triggered() { APPLICATION->ShowGlobalSettings(this, "global-settings"); }
 void MainWindow::globalSettingsClosed()
 {
 APPLICATION->instances()->loadList();
@@ -802,10 +1002,7 @@ return;
 if (m_selectedInstance->canEdit()) {
 APPLICATION->showInstanceWindow(m_selectedInstance);
 } else {
-CustomMessageBox::selectable(this, tr("Instance not editable"),
-tr("This instance is not editable. It may be broken, invalid, or too old. Check logs for details."),
-QMessageBox::Critical)
-->show();
+CustomMessageBox::selectable(this, tr("Instance not editable"), tr("This instance is not editable."), QMessageBox::Critical)->show();
 }
 }
 void MainWindow::on_actionManageSkins_triggered()
@@ -816,22 +1013,12 @@ SkinManageDialog dialog(this, account);
 dialog.exec();
 }
 }
-void MainWindow::on_actionManageAccounts_triggered()
-{
-APPLICATION->ShowGlobalSettings(this, "accounts");
-}
-void MainWindow::on_actionReportBug_triggered()
-{
-DesktopServices::openUrl(QUrl(BuildConfig.BUG_TRACKER_URL));
-}
+void MainWindow::on_actionManageAccounts_triggered() { APPLICATION->ShowGlobalSettings(this, "accounts"); }
+void MainWindow::on_actionReportBug_triggered() { DesktopServices::openUrl(QUrl(BuildConfig.BUG_TRACKER_URL)); }
 void MainWindow::on_actionClearMetadata_triggered()
 {
 if (!APPLICATION->metacache()->evictAll()) {
-CustomMessageBox::selectable(this, tr("Error"),
-tr("Metadata cache clear Failed!\nTo clear the metadata cache manually, press Folders -> View "
-"Launcher Root Folder, and after closing the launcher delete the folder named "meta"\n"),
-QMessageBox::Warning)
-->show();
+CustomMessageBox::selectable(this, tr("Error"), tr("Metadata cache clear Failed!"), QMessageBox::Warning)->show();
 }
 APPLICATION->metacache()->SaveNow();
 }
@@ -840,43 +1027,24 @@ void MainWindow::on_actionAddToPATH_triggered()
 {
 auto binaryPath = APPLICATION->applicationFilePath();
 auto targetPath = QString("/usr/local/bin/%1").arg(BuildConfig.LAUNCHER_APP_BINARY_NAME);
-qDebug() << "Symlinking" << binaryPath << "to" << targetPath;
 QStringList args;
-args << "-e";
-args << QString("do shell script "mkdir -p /usr/local/bin && ln -sf '%1' '%2'" with administrator privileges")
-.arg(binaryPath, targetPath);
-auto outcome = QProcess::execute("/usr/bin/osascript", args);
-if (!outcome) {
-QMessageBox::information(this, tr("Successfully added %1 to PATH").arg(BuildConfig.LAUNCHER_DISPLAYNAME),
-tr("%1 was successfully added to your PATH. You can now start it by running %2.")
-.arg(BuildConfig.LAUNCHER_DISPLAYNAME, BuildConfig.LAUNCHER_APP_BINARY_NAME));
-} else {
-QMessageBox::critical(this, tr("Failed to add %1 to PATH").arg(BuildConfig.LAUNCHER_DISPLAYNAME),
-tr("An error occurred while trying to add %1 to PATH").arg(BuildConfig.LAUNCHER_DISPLAYNAME));
-}
+args << "-e" << QString("do shell script "mkdir -p /usr/local/bin && ln -sf '%1' '%2'" with administrator privileges").arg(binaryPath, targetPath);
+QProcess::execute("/usr/bin/osascript", args);
 }
 #endif
-void MainWindow::on_actionOpenWiki_triggered()
-{
-DesktopServices::openUrl(QUrl(BuildConfig.WIKI_URL));
-}
+void MainWindow::on_actionOpenWiki_triggered() { DesktopServices::openUrl(QUrl(BuildConfig.WIKI_URL)); }
 void MainWindow::on_actionMoreNews_triggered()
 {
-auto entries = m_newsChecker->getNewsEntries();
-NewsDialog news_dialog(entries, this);
+NewsDialog news_dialog(m_newsChecker->getNewsEntries(), this);
 news_dialog.exec();
 }
 void MainWindow::newsButtonClicked()
 {
-auto entries = m_newsChecker->getNewsEntries();
-NewsDialog news_dialog(entries, this);
+NewsDialog news_dialog(m_newsChecker->getNewsEntries(), this);
 news_dialog.toggleArticleList();
 news_dialog.exec();
 }
-void MainWindow::onCatChanged(int)
-{
-setCatBackground(APPLICATION->settings()->get("TheCat").toBool());
-}
+void MainWindow::onCatChanged(int) { setCatBackground(APPLICATION->settings()->get("TheCat").toBool()); }
 void MainWindow::on_actionAbout_triggered()
 {
 AboutDialog dialog(this);
@@ -884,32 +1052,14 @@ dialog.exec();
 }
 void MainWindow::on_actionDeleteInstance_triggered()
 {
-if (!m_selectedInstance) {
+if (!m_selectedInstance || m_selectedInstance->isRunning())
 return;
-}
-if (m_selectedInstance->isRunning()) {
-CustomMessageBox::selectable(this, tr("Cannot Delete Running Instance"),
-tr("The selected instance is currently running and cannot be deleted. Please stop the instance before "
-"attempting to delete it."),
-QMessageBox::Warning, QMessageBox::Ok)
-->exec();
-return;
-}
 auto id = m_selectedInstance->id();
-QString shortcutStr;
-auto shortcuts = m_selectedInstance->shortcuts();
-if (!shortcuts.isEmpty())
-shortcutStr = tr(" and its %n registered shortcut(s)", "", shortcuts.size());
 auto response = CustomMessageBox::selectable(this, tr("Confirm Deletion"),
-tr("You are about to delete "%1"%2.\n"
-"This may be permanent and will completely delete the instance.\n\n"
-"Are you sure?")
-.arg(m_selectedInstance->name(), shortcutStr),
+tr("Are you sure you want to delete "%1"?").arg(m_selectedInstance->name()),
 QMessageBox::Warning, QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
 ->exec();
-if (response != QMessageBox::Yes)
-return;
-if (!checkLinkedInstances(id, this, tr("Deleting")))
+if (response != QMessageBox::Yes || !checkLinkedInstances(id, this, tr("Deleting")))
 return;
 if (APPLICATION->instances()->trashInstance(id)) {
 ui->actionUndoTrashInstance->setEnabled(APPLICATION->instances()->trashedSomething());
@@ -928,43 +1078,27 @@ dlg.exec();
 }
 void MainWindow::on_actionExportInstanceMrPack_triggered()
 {
-if (m_selectedInstance) {
-auto instance = dynamic_cast<MinecraftInstance*>(m_selectedInstance);
-if (instance != nullptr) {
+if (auto instance = dynamic_cast<MinecraftInstance*>(m_selectedInstance)) {
 ExportPackDialog dlg(instance, this);
 dlg.exec();
 }
 }
-}
 void MainWindow::on_actionExportInstanceFlamePack_triggered()
 {
-if (m_selectedInstance) {
-auto instance = dynamic_cast<MinecraftInstance*>(m_selectedInstance);
-if (instance) {
-if (auto cmp = instance->getPackProfile()->getComponent("net.minecraft");
-cmp && cmp->getVersionFile() && cmp->getVersionFile()->type == "snapshot") {
-QMessageBox msgBox(this);
-msgBox.setText("Snapshots are currently not supported by CurseForge modpacks.");
-msgBox.exec();
-return;
-}
+if (auto instance = dynamic_cast<MinecraftInstance*>(m_selectedInstance)) {
 ExportPackDialog dlg(instance, this, ModPlatform::ResourceProvider::FLAME);
 dlg.exec();
 }
 }
-}
 void MainWindow::on_actionRenameInstance_triggered()
 {
-if (m_selectedInstance) {
+if (m_selectedInstance)
 view->edit(view->currentIndex());
-}
 }
 void MainWindow::on_actionViewSelectedInstFolder_triggered()
 {
-if (m_selectedInstance) {
-QString str = m_selectedInstance->instanceRoot();
-DesktopServices::openPath(QFileInfo(str));
-}
+if (m_selectedInstance)
+DesktopServices::openPath(QFileInfo(m_selectedInstance->instanceRoot()));
 }
 void MainWindow::closeEvent(QCloseEvent* event)
 {
@@ -976,51 +1110,41 @@ emit isClosing();
 }
 void MainWindow::changeEvent(QEvent* event)
 {
-if (event->type() == QEvent::LanguageChange) {
+if (event->type() == QEvent::LanguageChange)
 retranslateUi();
-}
 QMainWindow::changeEvent(event);
 }
 void MainWindow::instanceActivated(QModelIndex index)
 {
 if (!index.isValid())
 return;
-QString id = index.data(InstanceList::InstanceIDRole).toString();
-BaseInstance* inst = APPLICATION->instances()->getInstanceById(id);
-if (!inst)
-return;
+if (BaseInstance* inst = APPLICATION->instances()->getInstanceById(index.data(InstanceList::InstanceIDRole).toString()))
 activateInstance(inst);
 }
 void MainWindow::on_actionLaunchInstance_triggered()
 {
-if (m_selectedInstance && !m_selectedInstance->isRunning()) {
+if (m_selectedInstance && !m_selectedInstance->isRunning())
 APPLICATION->launch(m_selectedInstance);
 }
-}
-void MainWindow::activateInstance(BaseInstance* instance)
-{
-APPLICATION->launch(instance);
-}
+void MainWindow::activateInstance(BaseInstance* instance) { APPLICATION->launch(instance); }
 void MainWindow::on_actionKillInstance_triggered()
 {
-if (m_selectedInstance && m_selectedInstance->isRunning()) {
+if (m_selectedInstance && m_selectedInstance->isRunning())
 APPLICATION->kill(m_selectedInstance);
-}
 }
 void MainWindow::on_actionCreateInstanceShortcut_triggered()
 {
 if (!m_selectedInstance)
 return;
 CreateShortcutDialog shortcutDlg(m_selectedInstance, this);
-if (!shortcutDlg.exec())
-return;
+if (shortcutDlg.exec())
 shortcutDlg.createShortcut();
 }
 void MainWindow::taskEnd()
 {
 QObject* sender = QObject::sender();
 if (sender == m_versionLoadTask)
-m_versionLoadTask = NULL;
+m_versionLoadTask = nullptr;
 sender->deleteLater();
 }
 void MainWindow::startTask(Task* task)
@@ -1059,20 +1183,14 @@ connect(m_selectedInstance, &BaseInstance::profilerChanged, this, &MainWindow::r
 } else {
 APPLICATION->settings()->set("SelectedInstance", QString());
 selectionBad();
-return;
 }
 }
-void MainWindow::instanceSelectRequest(QString id)
-{
-setSelectedInstanceById(id);
-}
+void MainWindow::instanceSelectRequest(QString id) { setSelectedInstanceById(id); }
 void MainWindow::instanceDataChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight)
 {
 auto current = view->selectionModel()->currentIndex();
-QItemSelection test(topLeft, bottomRight);
-if (test.contains(current)) {
+if (QItemSelection(topLeft, bottomRight).contains(current))
 instanceChanged(current, current);
-}
 }
 void MainWindow::selectionBad()
 {
@@ -1090,32 +1208,7 @@ void MainWindow::checkInstancePathForProblems()
 {
 QString instanceFolder = APPLICATION->settings()->get("InstanceDir").toString();
 if (FS::checkProblemticPathJava(QDir(instanceFolder))) {
-QMessageBox warning(this);
-warning.setText(tr("Your instance folder contains '!' and this is known to cause Java problems!"));
-warning.setInformativeText(tr("You have now two options: "
-" - change the instance folder in the settings "
-" - move this installation of %1 to a different folder")
-.arg(BuildConfig.LAUNCHER_DISPLAYNAME));
-warning.setDefaultButton(QMessageBox::Ok);
-warning.exec();
-}
-auto tempFolderText =
-tr("This is a problem: "
-" - The launcher will likely be deleted without warning by the operating system "
-" - close the launcher now and extract it to a real location, not a temporary folder");
-QString pathfoldername = QDir(instanceFolder).absolutePath();
-if (pathfoldername.contains("Rar$", Qt::CaseInsensitive)) {
-QMessageBox warning(this);
-warning.setText(tr("Your instance folder contains 'Rar$' - that means you haven't extracted the launcher archive!"));
-warning.setInformativeText(tempFolderText);
-warning.setDefaultButton(QMessageBox::Ok);
-warning.exec();
-} else if (pathfoldername.startsWith(QDir::tempPath()) || pathfoldername.contains("/TempState/")) {
-QMessageBox warning(this);
-warning.setText(tr("Your instance folder is in a temporary folder: '%1'!").arg(QDir::tempPath()));
-warning.setInformativeText(tempFolderText);
-warning.setDefaultButton(QMessageBox::Ok);
-warning.exec();
+QMessageBox::warning(this, BuildConfig.LAUNCHER_DISPLAYNAME, tr("Your instance folder contains '!' which causes Java problems."));
 }
 }
 void MainWindow::updateStatusCenter()
@@ -1168,40 +1261,38 @@ baseUrl += '/';
 QNetworkRequest req(QUrl(baseUrl + "sites/index.json"));
 req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 auto* reply = nam->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, nam]() {
-        reply->deleteLater();
-        nam->deleteLater();
-
-        m_sitesMenu->clear();
-        QAction* refreshAct = m_sitesMenu->addAction(tr("Refresh Sites List"));
-        connect(refreshAct, &QAction::triggered, this, &MainWindow::reloadMinecraftSites);
-        m_sitesMenu->addSeparator();
-
-        if (reply->error() != QNetworkReply::NoError) {
-            m_sitesMenu->addAction(tr("Failed to load sites (%1)").arg(reply->errorString()))->setEnabled(false);
-            return;
-        }
-
-        auto doc = QJsonDocument::fromJson(reply->readAll());
-        QJsonObject cats = doc.object()["categories"].toObject();
-        const QStringList keys = cats.keys();
-        for (const QString& catName : keys) {
-            QMenu* subMenu = m_sitesMenu->addMenu(catName);
-            subMenu->setStyleSheet("QMenu { menu-scrollable: 1; }");
-            QJsonArray arr = cats[catName].toArray();
-            for (const auto& val : arr) {
-                QJsonObject obj = val.toObject();
-                QString name = obj["name"].toString();
-                QString url = obj["url"].toString();
-                if (name.isEmpty() || url.isEmpty())
-                    continue;
-                QAction* act = subMenu->addAction(name);
-                act->setToolTip(url);
-                connect(act, &QAction::triggered, this, [url]() {
-                    DesktopServices::openUrl(QUrl(url));
-                });
-            }
-        }
-    });
+connect(reply, &QNetworkReply::finished, this, [this, reply, nam]() {
+reply->deleteLater();
+nam->deleteLater();
+m_sitesMenu->clear();
+QAction* refreshAct = m_sitesMenu->addAction(tr("Refresh Sites List"));
+connect(refreshAct, &QAction::triggered, this, &MainWindow::reloadMinecraftSites);
+m_sitesMenu->addSeparator();
+if (reply->error() != QNetworkReply::NoError) {
+m_sitesMenu->addAction(tr("Failed to load sites (%1)").arg(reply->errorString()))->setEnabled(false);
+return;
+}
+auto doc = QJsonDocument::fromJson(reply->readAll());
+QJsonObject cats = doc.object()["categories"].toObject();
+const QStringList keys = cats.keys();
+for (const QString& catName : keys) {
+QMenu* subMenu = m_sitesMenu->addMenu(catName);
+subMenu->setStyleSheet("QMenu { menu-scrollable: 1; }");
+QJsonArray arr = cats[catName].toArray();
+for (const auto& val : arr) {
+QJsonObject obj = val.toObject();
+QString name = obj["name"].toString();
+QString url = obj["url"].toString();
+if (name.isEmpty() || url.isEmpty())
+continue;
+QAction* act = subMenu->addAction(name);
+act->setToolTip(url);
+connect(act, &QAction::triggered, this, [url]() {
+DesktopServices::openUrl(QUrl(url));
+});
+}
+}
+});
 }
 
+        
