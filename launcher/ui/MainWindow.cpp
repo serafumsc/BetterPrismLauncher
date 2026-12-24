@@ -674,7 +674,7 @@ void MainWindow::runModalTask(Task* task)
 {
 connect(task, &Task::failed,
 [this](QString reason) { CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show(); });
-connect(task, &Task::succeeded, this, task {
+connect(task, &Task::succeeded, this, [this, task]() {
 QStringList warnings = task->warnings();
 if (warnings.count()) {
 CustomMessageBox::selectable(this, tr("Warnings"), warnings.join('\n'), QMessageBox::Warning)->show();
