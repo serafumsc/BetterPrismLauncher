@@ -44,6 +44,10 @@
 #include <QLabel>
 #include <QMainWindow>
 #include <QMenu>
+#include <QComboBox>
+#include <QDialog>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QProgressDialog>
@@ -1238,61 +1242,123 @@ instanceChanged(current, current);
 }
 void MainWindow::setupMinecraftSitesButton()
 {
-m_sitesButton = new QToolButton(this);
-m_sitesButton->setText(tr("Minecraft Sites"));
-m_sitesButton->setIcon(QIcon::fromTheme("wiki"));
-m_sitesButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-m_sitesButton->setPopupMode(QToolButton::InstantPopup);
-m_sitesMenu = new QMenu(this);
-m_sitesMenu->setStyleSheet("QMenu { menu-scrollable: 1; }");
-m_sitesMenu->addAction(tr("Loading sites..."))->setEnabled(false);
-m_sitesButton->setMenu(m_sitesMenu);
-ui->mainToolBar->insertWidget(ui->actionAccountsButton, m_sitesButton);
-reloadMinecraftSites();
+    m_sitesButton = new QToolButton(this);
+    m_sitesButton->setText(tr("Minecraft Sites"));
+    m_sitesButton->setIcon(QIcon::fromTheme("wiki"));
+    m_sitesButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    ui->mainToolBar->insertWidget(ui->actionAccountsButton, m_sitesButton);
+
+    connect(m_sitesButton, &QToolButton::clicked, this, [this]() {
+        auto* dlg = new QDialog(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setWindowTitle(tr("Minecraft Sites Catalog"));
+        dlg->resize(760, 520);
+
+        auto* mainLayout = new QVBoxLayout(dlg);
+        auto* topLayout = new QHBoxLayout();
+
+        auto* searchEdit = new QLineEdit(dlg);
+        searchEdit->setPlaceholderText(tr("Search sites by name, category or URL..."));
+        searchEdit->setClearButtonEnabled(true);
+
+        auto* catCombo = new QComboBox(dlg);
+        catCombo->addItem(tr("All Categories"), "");
+
+        auto* refreshBtn = new QPushButton(tr("Refresh"), dlg);
+
+        topLayout->addWidget(searchEdit, 2);
+        topLayout->addWidget(catCombo, 1);
+        topLayout->addWidget(refreshBtn);
+        mainLayout->addLayout(topLayout);
+
+        auto* listWidget = new QListWidget(dlg);
+        mainLayout->addWidget(listWidget);
+
+        struct SiteEntry {
+            QString cat;
+            QString name;
+            QString url;
+        };
+        auto sitesData = std::make_shared<QList<SiteEntry>>();
+
+        auto updateList = [listWidget, searchEdit, catCombo, sitesData]() {
+            listWidget->clear();
+            const QString query = searchEdit->text().trimmed().toLower();
+            const QString selectedCat = catCombo->currentData().toString();
+
+            for (const auto& s : *sitesData) {
+                if (!selectedCat.isEmpty() && s.cat != selectedCat)
+                    continue;
+                if (!query.isEmpty() && !s.name.toLower().contains(query) && !s.url.toLower().contains(query) &&
+                    !s.cat.toLower().contains(query))
+                    continue;
+
+                auto* item = new QListWidgetItem(QString("[%1] %2 — %3").arg(s.cat, s.name, s.url), listWidget);
+                item->setData(Qt::UserRole, s.url);
+                item->setToolTip(tr("Double-click to open %1").arg(s.url));
+            }
+        };
+
+        auto loadData = [dlg, listWidget, catCombo, sitesData, updateList]() {
+            listWidget->clear();
+            listWidget->addItem(tr("Loading sites from metadata..."));
+            auto* nam = new QNetworkAccessManager(dlg);
+            QString baseUrl = BuildConfig.META_URL;
+            if (!baseUrl.endsWith('/'))
+                baseUrl += '/';
+            QNetworkRequest req(QUrl(baseUrl + "sites/index.json"));
+            req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+            auto* reply = nam->get(req);
+
+            connect(reply, &QNetworkReply::finished, dlg, [reply, nam, listWidget, catCombo, sitesData, updateList]() {
+                reply->deleteLater();
+                nam->deleteLater();
+                sitesData->clear();
+
+                if (reply->error() != QNetworkReply::NoError) {
+                    listWidget->clear();
+                    listWidget->addItem(tr("Error loading sites: %1").arg(reply->errorString()));
+                    return;
+                }
+
+                const auto doc = QJsonDocument::fromJson(reply->readAll());
+                const auto cats = doc.object()["categories"].toObject();
+                const QString currentCat = catCombo->currentData().toString();
+                catCombo->blockSignals(true);
+                catCombo->clear();
+                catCombo->addItem(tr("All Categories"), "");
+
+                for (const QString& catName : cats.keys()) {
+                    catCombo->addItem(catName, catName);
+                    const auto arr = cats[catName].toArray();
+                    for (const auto& val : arr) {
+                        const auto obj = val.toObject();
+                        sitesData->append({ catName, obj["name"].toString(), obj["url"].toString() });
+                    }
+                }
+                int idx = catCombo->findData(currentCat);
+                if (idx >= 0)
+                    catCombo->setCurrentIndex(idx);
+                catCombo->blockSignals(false);
+                updateList();
+            });
+        };
+
+        connect(searchEdit, &QLineEdit::textChanged, dlg, updateList);
+        connect(catCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), dlg, updateList);
+        connect(refreshBtn, &QPushButton::clicked, dlg, loadData);
+        connect(listWidget, &QListWidget::itemDoubleClicked, dlg, [](QListWidgetItem* item) {
+            QString url = item->data(Qt::UserRole).toString();
+            if (!url.isEmpty())
+                DesktopServices::openUrl(QUrl(url));
+        });
+
+        loadData();
+        dlg->show();
+    });
 }
-void MainWindow::reloadMinecraftSites()
-{
-if (!m_sitesMenu)
-return;
-auto* nam = new QNetworkAccessManager(this);
-QString baseUrl = BuildConfig.META_URL;
-if (!baseUrl.endsWith('/'))
-baseUrl += '/';
-QNetworkRequest req(QUrl(baseUrl + "sites/index.json"));
-req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-auto* reply = nam->get(req);
-connect(reply, &QNetworkReply::finished, this, [this, reply, nam]() {
-reply->deleteLater();
-nam->deleteLater();
-m_sitesMenu->clear();
-QAction* refreshAct = m_sitesMenu->addAction(tr("Refresh Sites List"));
-connect(refreshAct, &QAction::triggered, this, &MainWindow::reloadMinecraftSites);
-m_sitesMenu->addSeparator();
-if (reply->error() != QNetworkReply::NoError) {
-m_sitesMenu->addAction(tr("Failed to load sites (%1)").arg(reply->errorString()))->setEnabled(false);
-return;
-}
-auto doc = QJsonDocument::fromJson(reply->readAll());
-QJsonObject cats = doc.object()["categories"].toObject();
-const QStringList keys = cats.keys();
-for (const QString& catName : keys) {
-QMenu* subMenu = m_sitesMenu->addMenu(catName);
-subMenu->setStyleSheet("QMenu { menu-scrollable: 1; }");
-QJsonArray arr = cats[catName].toArray();
-for (const auto& val : arr) {
-QJsonObject obj = val.toObject();
-QString name = obj["name"].toString();
-QString url = obj["url"].toString();
-if (name.isEmpty() || url.isEmpty())
-continue;
-QAction* act = subMenu->addAction(name);
-act->setToolTip(url);
-connect(act, &QAction::triggered, this, [url]() {
-DesktopServices::openUrl(QUrl(url));
-});
-}
-}
-});
-}
+
+void MainWindow::reloadMinecraftSites() {}
+
 
         
