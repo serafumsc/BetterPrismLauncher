@@ -770,9 +770,9 @@ void MainWindow::processURLs(QList<QUrl> urls)
 
                 auto api = FlameAPI();
                 auto [job, array] = api.getFile(addonId, fileId);
-                connect(job.get(), &Task::failed, this,
+                                  connect(job.get(), &Task::failed, this,
                         [this](QString reason) { CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show(); });
-                connect(job.get(), &Task::succeeded, this, [this, array, &dl_url, &version] {
+                connect(job.get(), &Task::succeeded, this, [array, &dl_url, &version] {
                     auto doc = Json::requireDocument(*array);
                     auto data = doc.object()["data"].toObject();
                     version = FlameMod::loadIndexedPackVersion(data);
