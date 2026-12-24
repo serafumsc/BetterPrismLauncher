@@ -10,25 +10,18 @@ on:
       - "develop"
       - "release-*"
     paths:
-      # File types
       - "**.cpp"
       - "**.h"
       - "**.java"
       - "**.ui"
-
-      # Directories
       - "buildconfig/**"
       - "cmake/**"
       - "launcher/**"
       - "libraries/**"
       - "program_info/**"
       - "tests/**"
-
-      # Files
       - "CMakeLists.txt"
       - "COPYING.md"
-
-      # Workflows
       - ".github/workflows/build.yml"
       - ".github/actions/package/**"
       - ".github/actions/setup-dependencies/**"
@@ -59,9 +52,7 @@ jobs:
 
     permissions:
       contents: read
-      # Required for Azure Trusted Signing
       id-token: write
-      # Required for vcpkg binary cache
       packages: write
 
     strategy:
@@ -93,7 +84,6 @@ jobs:
           - os: windows-2022
             artifact-name: Windows-MSVC
             cmake-preset: windows_msvc
-            # TODO(@getchoo): This is the default in setup-dependencies/windows. Why isn't it working?!?!
             vcvars-arch: amd64
             qt-version: 6.10.2
 
@@ -120,14 +110,9 @@ jobs:
       BUILD_PLATFORM: official
       BUILD_TYPE: ${{ inputs.build-type || 'Debug' }}
       CMAKE_PRESET: ${{ matrix.cmake-preset }}
-
       MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macosx-deployment-target }}
 
     steps:
-      ##
-      # SETUP
-      ##
-
       - name: Checkout
         uses: actions/checkout@v6
         with:
@@ -148,13 +133,10 @@ jobs:
           vcvars-arch: ${{ matrix.vcvars-arch }}
           qt-version: ${{ matrix.qt-version }}
 
-           ##
-      # BUILD
-      ##
-
       - name: Auto-translate custom pages
         run: python3 .github/scripts/auto_translate.py
-       - name: Update Windows ico from svg
+
+      - name: Update Windows ico from svg
         shell: python
         run: |
           import glob, shutil, subprocess
@@ -177,10 +159,6 @@ jobs:
         run: |
           ctest --preset "$CMAKE_PRESET" --build-config "$BUILD_TYPE"
 
-      ##
-      # PACKAGE
-      ##
-
       - name: Get short version
         id: short-version
         shell: bash
@@ -195,7 +173,6 @@ jobs:
           build-type: ${{ steps.setup-dependencies.outputs.build-type }}
           artifact-name: ${{ matrix.artifact-name }}
           qt-version: ${{ steps.setup-dependencies.outputs.qt-version }}
-
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-private-key-id: ${{ secrets.GPG_PRIVATE_KEY_ID }}
 
@@ -206,7 +183,6 @@ jobs:
           version: ${{ steps.short-version.outputs.version }}
           build-type: ${{ steps.setup-dependencies.outputs.build-type }}
           artifact-name: ${{ matrix.artifact-name }}
-
           apple-codesign-cert: ${{ secrets.APPLE_CODESIGN_CERT }}
           apple-codesign-password: ${{ secrets.APPLE_CODESIGN_PASSWORD }}
           apple-codesign-id: ${{ secrets.APPLE_CODESIGN_ID }}
@@ -225,11 +201,7 @@ jobs:
           build-type: ${{ steps.setup-dependencies.outputs.build-type }}
           artifact-name: ${{ matrix.artifact-name }}
           msystem: ${{ matrix.msystem }}
-
           azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           azure-subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Auto-translate custom pages
-        run: python3 .github/scripts/auto_translate.py
-
 
