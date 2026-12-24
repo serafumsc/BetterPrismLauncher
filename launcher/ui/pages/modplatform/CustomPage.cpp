@@ -237,7 +237,7 @@ ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, "");
 m_selectedLoader = "net.legacyfabric.fabric-loader";
 } else if (ui->babricFilter->isChecked()) {
 ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, minecraftVersion);
-m_selectedLoader = "babric.fabric-loader";
+m_selectedLoader = "babric.loader";
 } else if (ui->cleanroomFilter->isChecked()) {
 ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, minecraftVersion);
 m_selectedLoader = "com.cleanroommc.cleanroom";
