@@ -87,9 +87,9 @@ void CustomPage::filterChanged()
 {
     QStringList out;
     if (ui->alphaFilter->isChecked())
-        out << "(alpha)";
+        out << "(alpha|old_alpha)";
     if (ui->betaFilter->isChecked())
-        out << "(beta)";
+        out << "(beta|old_beta)";
     if (ui->snapshotFilter->isChecked())
         out << "(snapshot)";
     if (ui->releaseFilter->isChecked())
@@ -97,9 +97,9 @@ void CustomPage::filterChanged()
     if (ui->experimentsFilter->isChecked())
         out << "(experiment)";
     if (ui->betacraftFilter->isChecked())
-        out << "(betacraft)";
+        out << "(betacraft|old_alpha|old_beta|alpha|beta)";
     if (ui->omniarchiveFilter->isChecked())
-        out << "(omniarchive)";
+        out << "(omniarchive|old_alpha|old_beta|alpha|beta)";
     if (ui->aprilFoolsFilter->isChecked())
         out << "(april-fools)";
 
@@ -131,12 +131,14 @@ void CustomPage::openOfficialChangelog()
     const QString ver = m_selectedVersion->descriptor();
     QString slug = ver;
     slug.replace('.', '-');
+    const QString hostMc = QStringLiteral("https://minecraft.net");
+    const QString hostWiki = QStringLiteral("https://minecraft.wiki");
     if (m_selectedVersion->typeString() == "release") {
-        DesktopServices::openUrl(QUrl(QString("https://minecraft.net").arg(slug)));
+        DesktopServices::openUrl(QUrl(hostMc + "/en-us/article/minecraft-java-edition-" + slug));
     } else if (m_selectedVersion->typeString() == "snapshot") {
-        DesktopServices::openUrl(QUrl(QString("https://minecraft.net").arg(slug.toLower())));
+        DesktopServices::openUrl(QUrl(hostMc + "/en-us/article/minecraft-snapshot-" + slug.toLower()));
     } else {
-        DesktopServices::openUrl(QUrl(QString("https://minecraft.wiki").arg(ver)));
+        DesktopServices::openUrl(QUrl(hostWiki + "/w/Java_Edition_" + ver));
     }
 }
 
@@ -154,15 +156,16 @@ void CustomPage::openInternalChangelog()
     auto* layout = new QVBoxLayout(dlg);
     auto* browser = new QTextBrowser(dlg);
     browser->setOpenExternalLinks(true);
-    browser->setHtml(tr("<h3>Minecraft %1</h3><p><b>Type:</b> %2</p><p>Loading changelog from Minecraft Wiki / Official API...</p>")
+    browser->setHtml(tr("<h3>Minecraft %1</h3><p><b>Type:</b> %2</p><p>Loading changelog from Minecraft Wiki...</p>")
                          .arg(ver, m_selectedVersion->typeString()));
     layout->addWidget(browser);
 
     auto* nam = new QNetworkAccessManager(dlg);
-    const QUrl apiUrl(QString("https://minecraft.wiki")
-                          .arg(QString::fromUtf8(QUrl::toPercentEncoding(ver))));
+    const QString hostWiki = QStringLiteral("https://minecraft.wiki");
+    const QString encodedVer = QString::fromUtf8(QUrl::toPercentEncoding("Java_Edition_" + ver));
+    const QUrl apiUrl(hostWiki + "/api.php?action=query&prop=extracts&exintro=1&titles=" + encodedVer + "&format=json");
     QNetworkRequest req(apiUrl);
-    req.setHeader(QNetworkRequest::UserAgentHeader, "BetterPrismLauncher/1.0");
+    req.setHeader(QNetworkRequest::UserAgentHeader, "PineconeMC/12.0");
     auto* reply = nam->get(req);
 
     connect(reply, &QNetworkReply::finished, dlg, [reply, browser, ver, type = m_selectedVersion->typeString()]() {
@@ -212,7 +215,7 @@ void CustomPage::loaderFilterChanged()
         ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, minecraftVersion);
         m_selectedLoader = "net.minecraftforge";
     } else if (ui->fabricFilter->isChecked()) {
-        if (Version(minecraftVersion) >= Version("1.14"))
+if (Version(minecraftVersion) >= Version("1.14"))
 ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, "");
 else
 ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, "AAA");
@@ -312,5 +315,3 @@ m_selectedLoaderVersion = version;
 suggestCurrent();
 }
 
-
-            
