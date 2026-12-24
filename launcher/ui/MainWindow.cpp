@@ -37,7 +37,8 @@
  *      See the License for the specific language governing permissions and
  *      limitations under the License.
  */
-
+#include "MainWindow.h"
+#include "ui_MainWindow.h"
 #include "Application.h"
 #include <QDir>
 #include <QFileInfo>
@@ -138,10 +139,8 @@
 
 #include "Json.h"
 
-#include "MMCTime.h"
-
 namespace {
-QString profileInUseFilter(const QString& profile, bool used)
+[[maybe_unused]] QString profileInUseFilter(const QString& profile, bool used)
 {
     if (used) {
         return QObject::tr("%1 (in use)").arg(profile);
