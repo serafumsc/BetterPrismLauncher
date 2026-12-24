@@ -39,13 +39,18 @@
  */
 
 #include "Application.h"
-#include "BuildConfig.h"
-#include "FileSystem.h"
-
-#include "MainWindow.h"
-#include "ui_MainWindow.h"
-
 #include <QDir>
+#include <QFileInfo>
+#include <QUrl>
+#include <QUrlQuery>
+#include <QVariant>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+
 #include <QFileInfo>
 #include <QUrl>
 #include <QUrlQuery>
@@ -307,14 +312,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
                 auto oldID = m_selectedInstance->id();
                 auto newID = QFileInfo(newRoot).fileName();
                 QString origGroup(APPLICATION->instances()->getInstanceGroup(oldID));
-                bool syncGroup = origGroup != GroupId() && oldID != newID;
-                if (syncGroup)
-                    APPLICATION->instances()->setInstanceGroup(oldID, GroupId());
-
-                refreshInstances();
-                setSelectedInstanceById(newID);
-
-                if (syncGroup)
+                   // Add "manage accounts" button, right align
+    setupMinecraftSitesButton();
+    QWidget* spacer = new QWidget();
+    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    ui->mainToolBar->insertWidget(ui->actionAccountsButton, spacer);
                     APPLICATION->instances()->setInstanceGroup(newID, origGroup);
             }
         });
@@ -1129,12 +1131,79 @@ void MainWindow::processURLs(QList<QUrl> urls)
         auto type = ResourceUtils::identify(localFileInfo);
 
         if (ModPlatform::ResourceTypeUtils::VALID_RESOURCES.count(type) == 0) {  // probably instance/modpack
-            addInstance(localFileName, extra_info);
-            continue;
+   void MainWindow::refreshCurrentInstance()
+{
+    auto current = view->selectionModel()->currentIndex();
+    instanceChanged(current, current);
+}
+
+void MainWindow::setupMinecraftSitesButton()
+{
+    m_sitesButton = new QToolButton(this);
+    m_sitesButton->setText(tr("Minecraft Sites"));
+    m_sitesButton->setIcon(QIcon::fromTheme("wiki"));
+    m_sitesButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_sitesButton->setPopupMode(QToolButton::InstantPopup);
+
+    m_sitesMenu = new QMenu(this);
+    m_sitesMenu->setStyleSheet("QMenu { menu-scrollable: 1; }");
+    m_sitesMenu->addAction(tr("Loading sites..."))->setEnabled(false);
+    m_sitesButton->setMenu(m_sitesMenu);
+
+    ui->mainToolBar->insertWidget(ui->actionAccountsButton, m_sitesButton);
+    reloadMinecraftSites();
+}
+
+void MainWindow::reloadMinecraftSites()
+{
+    if (!m_sitesMenu)
+        return;
+
+    auto* nam = new QNetworkAccessManager(this);
+    QString baseUrl = BuildConfig.META_URL;
+    if (!baseUrl.endsWith('/'))
+        baseUrl += '/';
+    QNetworkRequest req(QUrl(baseUrl + "sites/index.json"));
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+
+    auto* reply = nam->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, nam]() {
+        reply->deleteLater();
+        nam->deleteLater();
+
+        m_sitesMenu->clear();
+        QAction* refreshAct = m_sitesMenu->addAction(tr("Refresh Sites List"));
+        connect(refreshAct, &QAction::triggered, this, &MainWindow::reloadMinecraftSites);
+        m_sitesMenu->addSeparator();
+
+        if (reply->error() != QNetworkReply::NoError) {
+            m_sitesMenu->addAction(tr("Failed to load sites (%1)").arg(reply->errorString()))->setEnabled(false);
+            return;
         }
 
-        if (APPLICATION->instances()->count() <= 0) {
-            CustomMessageBox::selectable(this, tr("No instance!"),
+        auto doc = QJsonDocument::fromJson(reply->readAll());
+        QJsonObject cats = doc.object()["categories"].toObject();
+        const QStringList keys = cats.keys();
+        for (const QString& catName : keys) {
+            QMenu* subMenu = m_sitesMenu->addMenu(catName);
+            subMenu->setStyleSheet("QMenu { menu-scrollable: 1; }");
+            QJsonArray arr = cats[catName].toArray();
+            for (const auto& val : arr) {
+                QJsonObject obj = val.toObject();
+                QString name = obj["name"].toString();
+                QString url = obj["url"].toString();
+                if (name.isEmpty() || url.isEmpty())
+                    continue;
+                QAction* act = subMenu->addAction(name);
+                act->setToolTip(url);
+                connect(act, &QAction::triggered, this, [url]() {
+                    DesktopServices::openUrl(QUrl(url));
+                });
+            }
+        }
+    });
+}
+
                                          tr("No instance available to add the resource to.\nPlease create a new instance before "
                                             "attempting to install this resource again."),
                                          QMessageBox::Critical)
