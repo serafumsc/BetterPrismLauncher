@@ -337,8 +337,8 @@
               <string notr="true">loaderBtnGroup</string>
              </attribute>
             </widget>
-           </item>
-            <item>
+                     </item>
+           <item>
             <widget class="QRadioButton" name="babricBtaFilter">
              <property name="text">
               <string>Babric (BTA)</string>
@@ -348,7 +348,7 @@
              </attribute>
             </widget>
            </item>
-
+           <item>
             <widget class="QRadioButton" name="stationApiFilter">
              <property name="text">
               <string>StationAPI</string>
