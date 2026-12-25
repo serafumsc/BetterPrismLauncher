@@ -13,7 +13,9 @@ InstallDirRegKey HKCU "Software\@Launcher_CommonName@" "InstallDir"
 RequestExecutionLevel user
 OutFile "../BetterPrismLauncher-Setup.exe"
 
-!define MUI_ICON "../@Launcher_Branding_ICO@"
+!define MUI_ICON "../program_info/elyprismlauncher.ico"
+!define MUI_UNICON "../program_info/elyprismlauncher.ico"
+
 
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\@Launcher_CommonName@"
 
@@ -24,8 +26,6 @@ OutFile "../BetterPrismLauncher-Setup.exe"
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_COMPONENTSPAGE_NODESC
 !insertmacro MUI_PAGE_COMPONENTS
-!insertmacro MUI_PAGE_DIRECTORY
-!insertmacro MUI_PAGE_INSTFILES
 !define MUI_ICON "../program_info/elyprismlauncher.ico"
 !define MUI_UNICON "../program_info/elyprismlauncher.ico"
 !define MUI_FINISHPAGE_RUN "$InstDir\@Launcher_APP_BINARY_NAME@.exe"
