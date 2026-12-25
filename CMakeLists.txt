@@ -183,8 +183,8 @@ set(Launcher_LOGIN_CALLBACK_URL "https://pineconemc.ru/successful-login" CACHE S
 set(Launcher_LEGACY_FMLLIBS_BASE_URL "https://files.pineconemc.ru/fmllibs/" CACHE STRING "URL for legacy (<=1.5.2) FML Libraries.")
 
 ######## Set version numbers ########
-set(Launcher_VERSION_MAJOR 12)
-set(Launcher_VERSION_MINOR 0)
+set(Launcher_VERSION_MAJOR 1)
+set(Launcher_VERSION_MINOR 1)
 set(Launcher_VERSION_PATCH 0)
 
 set(Launcher_VERSION_NAME "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}")
@@ -265,7 +265,7 @@ set(Launcher_MSA_CLIENT_ID "c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb" CACHE STRING "
 
 # By using this key in your builds you accept the terms of use laid down in
 # https://account.ely.by/rules
-set(Launcher_ELY_CLIENT_ID "pineconemc" CACHE STRING "Client ID you can get from Ely.by Accounts for developers when you register an application")
+set(Launcher_ELY_CLIENT_ID "BetterPrismLauncher" CACHE STRING "Client ID you can get from Ely.by Accounts for developers when you register an application")
 
 # By using this key in your builds you accept the terms and conditions laid down in
 # https://support.curseforge.com/en/support/solutions/articles/9000207405-curse-forge-3rd-party-api-terms-and-conditions
