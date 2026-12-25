@@ -17,9 +17,10 @@
     <polygon points="256,256 360,196 360,316 256,376" fill="#E3E5E8"/>
   </g>
   <text x="345" y="212" font-family="Segoe UI, Inter, Roboto, Ubuntu, sans-serif" font-size="146" font-weight="800" letter-spacing="-2">
-    <tspan fill="#77D936">Better</tspan><tspan fill="#FFFFFF">Prism</tspan><tspan fill="#9236FF">Launcher</tspan>
+     <tspan fill="#77D936">Better</tspan><tspan fill="#4A5058">Prism</tspan><tspan fill="#9236FF">Launcher</tspan>
   </text>
 </svg>
+
 
 
 
