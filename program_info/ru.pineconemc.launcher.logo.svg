@@ -1,17 +1,22 @@
-<svg xmlns="http://w3.org" viewBox="0 0 512 512" width="512" height="512">
-  <polygon points="256,16 464,136 256,256 48,136" fill="#77D936"/>
-  <polygon points="256,16 464,136 464,376 256,256" fill="#9236FF"/>
-  <polygon points="256,16 256,136 152,196 48,136" fill="#78DA36"/>
-  <polygon points="256,16 464,136 360,196 256,136" fill="#9236FF"/>
-  <polygon points="48,136 152,196 152,316 48,376" fill="#6EC732"/>
-  <polygon points="464,136 464,376 360,316 360,196" fill="#8A30F5"/>
-  <polygon points="256,16 256,136 152,196" fill="#63B82B"/>
-  <polygon points="256,16 360,196 256,136" fill="#7C29DE"/>
-  <polygon points="48,376 152,316 152,196" fill="#5AA826"/>
-  <polygon points="464,376 360,196 360,316" fill="#7425D1"/>
-  <polygon points="152,316 256,376 256,496 48,376" fill="#32383D"/>
-  <polygon points="256,376 360,316 464,376 256,496" fill="#2A2F34"/>
-  <polygon points="256,136 360,196 256,256 152,196" fill="#FFFFFF"/>
-  <polygon points="152,196 256,256 256,376 152,316" fill="#F2F3F5"/>
-  <polygon points="256,256 360,196 360,316 256,376" fill="#E3E5E8"/>
+<svg xmlns="http://w3.org" viewBox="0 0 1850 320" width="1850" height="320">
+  <g transform="translate(24, 16) scale(0.5625)">
+    <polygon points="256,16 464,136 256,256 48,136" fill="#77D936"/>
+    <polygon points="256,16 464,136 464,376 256,256" fill="#9236FF"/>
+    <polygon points="256,16 256,136 152,196 48,136" fill="#78DA36"/>
+    <polygon points="256,16 464,136 360,196 256,136" fill="#9236FF"/>
+    <polygon points="48,136 152,196 152,316 48,376" fill="#6EC732"/>
+    <polygon points="464,136 464,376 360,316 360,196" fill="#8A30F5"/>
+    <polygon points="256,16 256,136 152,196" fill="#63B82B"/>
+    <polygon points="256,16 360,196 256,136" fill="#7C29DE"/>
+    <polygon points="48,376 152,316 152,196" fill="#5AA826"/>
+    <polygon points="464,376 360,196 360,316" fill="#7425D1"/>
+    <polygon points="152,316 256,376 256,496 48,376" fill="#32383D"/>
+    <polygon points="256,376 360,316 464,376 256,496" fill="#2A2F34"/>
+    <polygon points="256,136 360,196 256,256 152,196" fill="#FFFFFF"/>
+    <polygon points="152,196 256,256 256,376 152,316" fill="#F2F3F5"/>
+    <polygon points="256,256 360,196 360,316 256,376" fill="#E3E5E8"/>
+  </g>
+  <text x="345" y="212" font-family="Segoe UI, Inter, Roboto, Ubuntu, sans-serif" font-size="146" font-weight="800" letter-spacing="-2">
+    <tspan fill="#77D936">Better</tspan><tspan fill="#FFFFFF">Prism</tspan><tspan fill="#9236FF">Launcher</tspan>
+  </text>
 </svg>
