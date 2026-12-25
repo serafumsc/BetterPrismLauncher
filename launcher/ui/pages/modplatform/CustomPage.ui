@@ -338,7 +338,17 @@
              </attribute>
             </widget>
            </item>
-           <item>
+            <item>
+            <widget class="QRadioButton" name="babricBtaFilter">
+             <property name="text">
+              <string>Babric (BTA)</string>
+             </property>
+             <attribute name="buttonGroup">
+              <string notr="true">loaderBtnGroup</string>
+             </attribute>
+            </widget>
+           </item>
+
             <widget class="QRadioButton" name="stationApiFilter">
              <property name="text">
               <string>StationAPI</string>
