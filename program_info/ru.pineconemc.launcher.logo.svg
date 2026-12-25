@@ -1,4 +1,4 @@
-<svg xmlns="http://w3.org/200.svg" viewBox="0 0 1850 320" width="1850" height="320">
+<svg xmlns="http://w3.org//2000/svg" viewBox="0 0 1850 320" width="1850" height="320">
   <g transform="translate(24, 16) scale(0.5625)">
     <polygon points="256,16 464,136 256,256 48,136" fill="#77D936"/>
     <polygon points="256,16 464,136 464,376 256,256" fill="#9236FF"/>
@@ -20,3 +20,4 @@
     <tspan fill="#77D936">Better</tspan><tspan fill="#FFFFFF">Prism</tspan><tspan fill="#9236FF">Launcher</tspan>
   </text>
 </svg>
+
