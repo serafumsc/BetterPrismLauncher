@@ -26,7 +26,6 @@ OutFile "../BetterPrismLauncher-Setup.exe"
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_COMPONENTSPAGE_NODESC
 !insertmacro MUI_PAGE_COMPONENTS
-!define MUI_ICON "../program_info/elyprismlauncher.ico"
 !define MUI_UNICON "../program_info/elyprismlauncher.ico"
 !define MUI_FINISHPAGE_RUN "$InstDir\@Launcher_APP_BINARY_NAME@.exe"
 !insertmacro MUI_PAGE_FINISH
