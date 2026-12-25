@@ -73,7 +73,7 @@ CustomPage::CustomPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(par
 void CustomPage::openedImpl()
 {
     if (!initialized) {
-        APPLICATION->metadataIndex()->load(Net::Mode::Online);
+APPLICATION->metadataIndex()->loadTask(Net::Mode::Online)->start();
         auto vlist = APPLICATION->metadataIndex()->get("net.minecraft");
         ui->versionList->initialize(vlist.get());
         ui->versionList->loadList(true);
@@ -85,7 +85,7 @@ void CustomPage::openedImpl()
 
 void CustomPage::refresh()
 {
-    APPLICATION->metadataIndex()->load(Net::Mode::Online);
+APPLICATION->metadataIndex()->loadTask(Net::Mode::Online)->start();
     ui->versionList->loadList(true);
     if (!ui->noneFilter->isChecked() && !m_selectedLoader.isEmpty()) {
         ui->loaderVersionList->loadList(true);
@@ -96,7 +96,7 @@ void CustomPage::loaderRefresh()
 {
     if (ui->noneFilter->isChecked() || m_selectedLoader.isEmpty())
         return;
-    APPLICATION->metadataIndex()->load(Net::Mode::Online);
+APPLICATION->metadataIndex()->loadTask(Net::Mode::Online)->start();
     ui->loaderVersionList->loadList(true);
 }
 
