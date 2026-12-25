@@ -1,4 +1,4 @@
-<svg xmlns="http://w3.org" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="www.http://w3.org/200/svg" viewBox="0 0 512 512" width="512" height="512">
   <polygon points="256,16 464,136 256,256 48,136" fill="#77D936"/>
   <polygon points="256,16 464,136 464,376 256,256" fill="#9236FF"/>
   <polygon points="256,16 256,136 152,196 48,136" fill="#78DA36"/>
@@ -15,4 +15,6 @@
   <polygon points="152,196 256,256 256,376 152,316" fill="#F2F3F5"/>
   <polygon points="256,256 360,196 360,316 256,376" fill="#E3E5E8"/>
 </svg>
+
+
 
