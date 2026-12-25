@@ -46,7 +46,7 @@ CustomPage::CustomPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(par
     connect(ui->loaderVersionList, &VersionSelectWidget::selectedVersionChanged, this, &CustomPage::setSelectedLoaderVersion);
 
     auto bindLoader = [this](QRadioButton* btn) {
-        connect(btn, &QRadioButton::toggled, this, [this, btn](bool checked) {
+            connect(btn, &QRadioButton::toggled, this, [this](bool checked) {
             if (checked)
                 loaderFilterChanged();
         });
