@@ -52,6 +52,7 @@ CustomPage::CustomPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(par
     connect(ui->ornitheFilter, &QRadioButton::toggled, this, &CustomPage::loaderFilterChanged);
     connect(ui->legacyFabricFilter, &QRadioButton::toggled, this, &CustomPage::loaderFilterChanged);
     connect(ui->babricFilter, &QRadioButton::toggled, this, &CustomPage::loaderFilterChanged);
+    connect(ui->babricBtaFilter, &QRadioButton::toggled, this, &CustomPage::loaderFilterChanged);
     connect(ui->cleanroomFilter, &QRadioButton::toggled, this, &CustomPage::loaderFilterChanged);
     connect(ui->nilLoaderFilter, &QRadioButton::toggled, this, &CustomPage::loaderFilterChanged);
     connect(ui->stationApiFilter, &QRadioButton::toggled, this, &CustomPage::loaderFilterChanged);
@@ -235,12 +236,15 @@ m_selectedLoader = "net.ornithemc.osl";
 } else if (ui->legacyFabricFilter->isChecked()) {
 ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, "");
 m_selectedLoader = "net.legacyfabric.fabric-loader";
-} else if (ui->babricFilter->isChecked()) {
-ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, minecraftVersion);
-m_selectedLoader = "babric.loader";
-} else if (ui->cleanroomFilter->isChecked()) {
-ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, minecraftVersion);
-m_selectedLoader = "com.cleanroommc.cleanroom";
+    } else if (ui->babricFilter->isChecked()) {
+        ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, minecraftVersion);
+        m_selectedLoader = "babric.loader";
+    } else if (ui->babricBtaFilter->isChecked()) {
+        ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, "");
+        m_selectedLoader = "babric.bta";
+    } else if (ui->cleanroomFilter->isChecked()) {
+        ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, minecraftVersion);
+        m_selectedLoader = "com.cleanroommc.cleanroom";
 } else if (ui->nilLoaderFilter->isChecked()) {
 ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, "");
 m_selectedLoader = "com.unascribed.nilloader";
