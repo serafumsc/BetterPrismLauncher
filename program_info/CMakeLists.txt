@@ -46,10 +46,10 @@ set(Launcher_Portable_File "program_info/portable.txt" PARENT_SCOPE)
 
 configure_file(${Launcher_AppID}.desktop.in ${Launcher_AppID}.desktop)
 configure_file(${Launcher_AppID}.metainfo.xml.in ${Launcher_AppID}.metainfo.xml)
-configure_file(${Launcher_APP_BINARY_NAME}.rc.in ${Launcher_APP_BINARY_NAME}.rc @ONLY)
-configure_file(${Launcher_APP_BINARY_NAME}.qrc.in ${Launcher_APP_BINARY_NAME}.qrc @ONLY)
-configure_file(${Launcher_APP_BINARY_NAME}.manifest.in ${Launcher_APP_BINARY_NAME}.manifest @ONLY)
-configure_file(${Launcher_APP_BINARY_NAME}.ico ${Launcher_APP_BINARY_NAME}.ico COPYONLY)
+configure_file(elyprismlauncher.rc.in "${CMAKE_CURRENT_BINARY_DIR}/${Launcher_APP_BINARY_NAME}.rc" @ONLY)
+configure_file(elyprismlauncher.qrc.in "${CMAKE_CURRENT_BINARY_DIR}/${Launcher_APP_BINARY_NAME}.qrc" @ONLY)
+configure_file(elyprismlauncher.manifest.in "${CMAKE_CURRENT_BINARY_DIR}/${Launcher_APP_BINARY_NAME}.manifest" @ONLY)
+configure_file(elyprismlauncher.ico "${CMAKE_CURRENT_BINARY_DIR}/${Launcher_APP_BINARY_NAME}.ico" COPYONLY)
 configure_file(${Launcher_SVGFileName} ${Launcher_SVGFileName} COPYONLY)
 configure_file(${Launcher_AppID}.mime.xml ${Launcher_AppID}.xml COPYONLY)
 
@@ -80,7 +80,7 @@ endif()
 configure_file(win_install.nsi.in win_install.nsi @ONLY)
 
 if(SCDOC_FOUND)
-    configure_file(${Launcher_APP_BINARY_NAME}.6.scd.in ${Launcher_APP_BINARY_NAME}.6.scd @ONLY)
+configure_file(elyprismlauncher.6.scd.in "${CMAKE_CURRENT_BINARY_DIR}/${Launcher_APP_BINARY_NAME}.6.scd" @ONLY)
 
     set(in_scd "${CMAKE_CURRENT_BINARY_DIR}/${Launcher_APP_BINARY_NAME}.6.scd")
     set(out_man "${CMAKE_CURRENT_BINARY_DIR}/${Launcher_APP_BINARY_NAME}.6")
@@ -92,3 +92,4 @@ if(SCDOC_FOUND)
     add_custom_target(man ALL DEPENDS ${out_man})
     set(Launcher_ManPage "program_info/${Launcher_APP_BINARY_NAME}.6" PARENT_SCOPE)
 endif()
+
