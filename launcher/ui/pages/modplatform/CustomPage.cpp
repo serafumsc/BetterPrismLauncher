@@ -46,7 +46,7 @@ CustomPage::CustomPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(par
     connect(ui->loaderVersionList, &VersionSelectWidget::selectedVersionChanged, this, &CustomPage::setSelectedLoaderVersion);
 
     auto bindLoader = [this](QRadioButton* btn) {
-            connect(btn, &QRadioButton::toggled, this, [this](bool checked) {
+        connect(btn, &QRadioButton::toggled, this, [this](bool checked) {
             if (checked)
                 loaderFilterChanged();
         });
@@ -73,10 +73,13 @@ CustomPage::CustomPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(par
 void CustomPage::openedImpl()
 {
     if (!initialized) {
-APPLICATION->metadataIndex()->loadTask(Net::Mode::Online)->start();
-        auto vlist = APPLICATION->metadataIndex()->get("net.minecraft");
-        ui->versionList->initialize(vlist.get());
-        ui->versionList->loadList(true);
+        auto task = APPLICATION->metadataIndex()->loadTask(Net::Mode::Online);
+        connect(task.get(), &Task::finished, this, [this]() {
+            auto vlist = APPLICATION->metadataIndex()->get("net.minecraft");
+            ui->versionList->initialize(vlist.get());
+            ui->versionList->loadList(true);
+        });
+        task->start();
         initialized = true;
     } else {
         suggestCurrent();
@@ -85,19 +88,25 @@ APPLICATION->metadataIndex()->loadTask(Net::Mode::Online)->start();
 
 void CustomPage::refresh()
 {
-APPLICATION->metadataIndex()->loadTask(Net::Mode::Online)->start();
-    ui->versionList->loadList(true);
-    if (!ui->noneFilter->isChecked() && !m_selectedLoader.isEmpty()) {
-        ui->loaderVersionList->loadList(true);
-    }
+    auto task = APPLICATION->metadataIndex()->loadTask(Net::Mode::Online);
+    connect(task.get(), &Task::finished, this, [this]() {
+        ui->versionList->loadList(true);
+        if (!ui->noneFilter->isChecked() && !m_selectedLoader.isEmpty()) {
+            ui->loaderVersionList->loadList(true);
+        }
+    });
+    task->start();
 }
 
 void CustomPage::loaderRefresh()
 {
     if (ui->noneFilter->isChecked() || m_selectedLoader.isEmpty())
         return;
-APPLICATION->metadataIndex()->loadTask(Net::Mode::Online)->start();
-    ui->loaderVersionList->loadList(true);
+    auto task = APPLICATION->metadataIndex()->loadTask(Net::Mode::Online);
+    connect(task.get(), &Task::finished, this, [this]() {
+        ui->loaderVersionList->loadList(true);
+    });
+    task->start();
 }
 
 void CustomPage::filterChanged()
@@ -114,9 +123,9 @@ void CustomPage::filterChanged()
     if (ui->experimentsFilter->isChecked())
         out << "(experiment)";
     if (ui->betacraftFilter->isChecked())
-        out << "(betacraft)";
+        out << "(betacraft|old_alpha|old_beta|release)";
     if (ui->omniarchiveFilter->isChecked())
-        out << "(omniarchive)";
+        out << "(omniarchive|old_alpha|old_beta|release)";
     if (ui->aprilFoolsFilter->isChecked())
         out << "(april-fools)";
 
@@ -140,6 +149,26 @@ void CustomPage::filterChanged()
                                Filters::regexp(QRegularExpression(versionRegex, QRegularExpression::CaseInsensitiveOption)));
 }
 
+static QString normalizeWikiPageTitle(const QString& rawVer)
+{
+    QString clean = rawVer;
+    clean.remove("-lwjgl3", Qt::CaseInsensitive);
+    clean.remove(QRegularExpression("^omni[-_]", QRegularExpression::CaseInsensitiveOption));
+    if (clean.startsWith("inf-"))
+        return "Infdev_" + clean.mid(4);
+    if (clean.startsWith("in-"))
+        return "Indev_" + clean.mid(3);
+    if (clean.startsWith("rd-"))
+        return "Pre-Classic_" + clean;
+    if (clean.startsWith("c0."))
+        return "Classic_" + clean.mid(1);
+    if (clean.startsWith('a') && clean.size() > 1 && clean[1].isDigit())
+        return "Alpha_v" + clean.mid(1);
+    if (clean.startsWith('b') && clean.size() > 1 && clean[1].isDigit())
+        return "Beta_" + clean.mid(1);
+    return clean;
+}
+
 void CustomPage::openOfficialChangelog()
 {
     if (!m_selectedVersion)
@@ -147,12 +176,12 @@ void CustomPage::openOfficialChangelog()
     const QString ver = m_selectedVersion->descriptor();
     const QString type = m_selectedVersion->typeString();
 
-    if (type == "omniarchive" || ver.contains("omni", Qt::CaseInsensitive)) {
+    const bool isArchive = (type == "omniarchive" || type == "betacraft" || type == "old_alpha" || type == "old_beta" ||
+                            ver.contains("omni", Qt::CaseInsensitive) || ver.contains("betacraft", Qt::CaseInsensitive) ||
+                            ver.contains("-lwjgl3", Qt::CaseInsensitive) || ver.startsWith("inf-") || ver.startsWith("in-") ||
+                            ver.startsWith("rd-") || ver.startsWith("c0.") || ver.startsWith("a1.") || ver.startsWith("b1."));
+    if (isArchive) {
         DesktopServices::openUrl(QUrl(QStringLiteral("https://omniarchive.uk")));
-        return;
-    }
-    if (type == "betacraft" || ver.contains("betacraft", Qt::CaseInsensitive)) {
-        DesktopServices::openUrl(QUrl(QStringLiteral("https://betacraft.uk")));
         return;
     }
 
@@ -165,7 +194,7 @@ void CustomPage::openOfficialChangelog()
     } else if (type == "snapshot") {
         DesktopServices::openUrl(QUrl(hostMc + "/en-us/article/minecraft-snapshot-" + slug.toLower()));
     } else {
-        DesktopServices::openUrl(QUrl(hostWiki + "/w/Java_Edition_" + ver));
+        DesktopServices::openUrl(QUrl(hostWiki + "/w/Java_Edition_" + normalizeWikiPageTitle(ver)));
     }
 }
 
@@ -176,15 +205,9 @@ void CustomPage::openInternalChangelog()
 
     const QString ver = m_selectedVersion->descriptor();
     const QString type = m_selectedVersion->typeString();
-
-    if (type == "omniarchive" || ver.contains("omni", Qt::CaseInsensitive)) {
-        DesktopServices::openUrl(QUrl(QStringLiteral("https://omniarchive.uk")));
-        return;
-    }
-    if (type == "betacraft" || ver.contains("betacraft", Qt::CaseInsensitive)) {
-        DesktopServices::openUrl(QUrl(QStringLiteral("https://betacraft.uk")));
-        return;
-    }
+    const QString wikiTitle = normalizeWikiPageTitle(ver);
+    const QString omniUrl = QStringLiteral("https://omniarchive.net");
+    const QString wikiUrl = QStringLiteral("https://minecraft.wiki_") + wikiTitle;
 
     auto* dlg = new QDialog(this);
     dlg->setAttribute(Qt::WA_DeleteOnClose);
@@ -194,23 +217,23 @@ void CustomPage::openInternalChangelog()
     auto* layout = new QVBoxLayout(dlg);
     auto* browser = new QTextBrowser(dlg);
     browser->setOpenExternalLinks(true);
-    browser->setHtml(tr("<h3>Minecraft %1</h3><p><b>Type:</b> %2</p><p>Loading changelog from Minecraft Wiki...</p>")
-                         .arg(ver, type));
+    browser->setHtml(QString::fromUtf8(R"(<h3>Minecraft %1</h3><p><b>Type:</b> %2 | <a href="%3">Open Omniarchive</a></p><p>Loading changelog from Minecraft Wiki...</p>)")
+                         .arg(ver, type, omniUrl));
     layout->addWidget(browser);
 
     auto* nam = new QNetworkAccessManager(dlg);
     const QString hostWiki = QStringLiteral("https://minecraft.wiki");
-    const QString encodedVer = QString::fromUtf8(QUrl::toPercentEncoding("Java_Edition_" + ver));
+    const QString encodedVer = QString::fromUtf8(QUrl::toPercentEncoding("Java_Edition_" + wikiTitle));
     const QUrl apiUrl(hostWiki + "/api.php?action=query&prop=extracts&exintro=1&titles=" + encodedVer + "&format=json");
     QNetworkRequest req(apiUrl);
     req.setHeader(QNetworkRequest::UserAgentHeader, "BetterPrismLauncher/1.1");
     auto* reply = nam->get(req);
 
-    connect(reply, &QNetworkReply::finished, dlg, [reply, browser, ver, type]() {
+    connect(reply, &QNetworkReply::finished, dlg, [reply, browser, ver, type, wikiUrl, omniUrl]() {
         reply->deleteLater();
         if (reply->error() != QNetworkReply::NoError) {
-            browser->setHtml(tr("<h3>Minecraft %1</h3><p><b>Type:</b> %2</p><p>Failed to fetch changelog: %3</p>")
-                                 .arg(ver, type, reply->errorString()));
+            browser->setHtml(QString::fromUtf8(R"(<h3>Minecraft %1</h3><p>Failed to fetch changelog: %2</p><p><a href="%3">Open Wiki</a> | <a href="%4">Open Omniarchive</a></p>)")
+                                 .arg(ver, reply->errorString(), wikiUrl, omniUrl));
             return;
         }
         const auto doc = QJsonDocument::fromJson(reply->readAll());
@@ -222,9 +245,11 @@ void CustomPage::openInternalChangelog()
                 break;
         }
         if (extract.isEmpty()) {
-            extract = tr("<p>No detailed summary found. Use the Official Changelog button to open the full web page.</p>");
+            extract = QString::fromUtf8(R"(<p>No detailed summary found on Wiki. <a href="%1">Open Wiki Page</a> | <a href="%2">Open Omniarchive</a></p>)")
+                          .arg(wikiUrl, omniUrl);
         }
-        browser->setHtml(QString("<h2>Minecraft %1 (%2)</h2>%3").arg(ver, type, extract));
+        browser->setHtml(QString::fromUtf8(R"(<h2>Minecraft %1 (%2)</h2><p><a href="%3">Omniarchive</a> | <a href="%4">Minecraft Wiki</a></p>%5)")
+                             .arg(ver, type, omniUrl, wikiUrl, extract));
     });
 
     dlg->show();
@@ -234,7 +259,7 @@ void CustomPage::loaderFilterChanged()
 {
     m_selectedLoaderVersion = nullptr;
 
-    QString minecraftVersion;
+        QString minecraftVersion;
     if (m_selectedVersion) {
         minecraftVersion = m_selectedVersion->descriptor();
     } else {
@@ -249,11 +274,11 @@ void CustomPage::loaderFilterChanged()
     if (ui->noneFilter->isChecked()) {
         m_selectedLoader.clear();
         ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, "AAA");
-ui->loaderVersionList->setEmptyString(tr("No mod loader is selected."));
-ui->loaderVersionList->setEmptyMode(VersionListView::String);
-suggestCurrent();
-return;
-} else if (ui->neoForgeFilter->isChecked()) {
+        ui->loaderVersionList->setEmptyString(tr("No mod loader is selected."));
+        ui->loaderVersionList->setEmptyMode(VersionListView::String);
+        suggestCurrent();
+        return;
+    } else if (ui->neoForgeFilter->isChecked()) {
 ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, minecraftVersion);
 m_selectedLoader = "net.neoforged";
 } else if (ui->forgeFilter->isChecked()) {
@@ -282,7 +307,7 @@ ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, "");
 m_selectedLoader = "net.legacyfabric.fabric-loader";
 } else if (ui->babricFilter->isChecked()) {
 ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, minecraftVersion);
-m_selectedLoader = "babric.loader";
+m_selectedLoader = "babric.fabric-loader";
 } else if (ui->babricBtaFilter->isChecked()) {
 ui->loaderVersionList->setExactFilter(BaseVersionList::ParentVersionRole, "");
 m_selectedLoader = "babric.bta";
@@ -363,3 +388,4 @@ void CustomPage::setSelectedLoaderVersion(BaseVersion::Ptr version)
 m_selectedLoaderVersion = version;
 suggestCurrent();
 }
+
