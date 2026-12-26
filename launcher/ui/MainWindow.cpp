@@ -1436,11 +1436,11 @@ void MainWindow::reloadMinecraftSites()
     auto sitesData = std::make_shared<QList<SiteEntry>>();
 
     auto updateList = std::function<void()>(std::bind(
-        [](QListWidget* list, QLineEdit* search, QComboBox* combo, std::shared_ptr<QList<SiteEntry>> data) {
+        [](QListWidget* list, QLineEdit* search, QComboBox* combo, std::shared_ptr<QList<SiteEntry>> entries) {
             list->clear();
             const QString query = search->text().trimmed().toLower();
             const QString selectedCat = combo->currentData().toString();
-            for (const auto& s : *data) {
+              for (const auto& s : *entries) {
                 if (!selectedCat.isEmpty() && s.cat != selectedCat)
                     continue;
                 if (!query.isEmpty() && !s.name.toLower().contains(query) && !s.url.toLower().contains(query) &&
@@ -1454,7 +1454,7 @@ void MainWindow::reloadMinecraftSites()
         listWidget, searchEdit, catCombo, sitesData));
 
     auto loadData = std::function<void()>(std::bind(
-        [](QDialog* d, QListWidget* list, QComboBox* combo, std::shared_ptr<QList<SiteEntry>> data, std::function<void()> refreshFn) {
+        [](QDialog* d, QListWidget* list, QComboBox* combo, std::shared_ptr<QList<SiteEntry>> entries, std::function<void()> refreshFn) {
             list->clear();
             list->addItem(QObject::tr("Loading sites from metadata..."));
             auto* nam = new QNetworkAccessManager(d);
@@ -1499,7 +1499,7 @@ void MainWindow::reloadMinecraftSites()
                     cmb->blockSignals(false);
                     ref();
                 },
-                reply, nam, list, combo, data, refreshFn));
+                reply, nam, list, combo, entries, refreshFn));
         },
         dlg, listWidget, catCombo, sitesData, updateList));
 
