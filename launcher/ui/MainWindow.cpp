@@ -1424,7 +1424,7 @@ QString name;
 QString url;
 };
 auto* sitesData = new QList<SiteEntry>();
-connect(dlg, &QObject::destroyed, this, std::bind(sitesData { delete sitesData; }));
+connect(dlg, &QObject::destroyed, this, [sitesData]() { delete sitesData; });
         auto updateList = [listWidget, searchEdit, catCombo, sitesData]() {
             listWidget->clear();
             const QString query = searchEdit->text().trimmed().toLower();
