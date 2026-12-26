@@ -274,7 +274,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         ui->instanceToolBar->setVisibilityState(QByteArray::fromBase64(instanceToolbarSetting->get().toString().toUtf8()));
 
         ui->instanceToolBar->addContextMenuAction(ui->newsToolBar->toggleViewAction());
-        ui->instanceToolBar->addContextMenuAction(ui->instanceToolBar->toggleViewAction());
+ui->instanceToolBar->addContextMenuAction(ui->instanceToolBar->toggleViewAction());
 ui->instanceToolBar->addContextMenuAction(ui->actionToggleStatusBar);
 ui->instanceToolBar->addContextMenuAction(ui->actionLockToolbars);
 }
@@ -1498,6 +1498,3 @@ dlg->show();
 });
 }
 void MainWindow::reloadMinecraftSites() {}
-
-
-        
