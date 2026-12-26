@@ -961,7 +961,7 @@ continue;
 const QString path = dl_url.host() + '/' + dl_url.path();
 auto entry = APPLICATION->metacache()->resolveEntry("general", path);
 entry->setStale(true);
-nique_qobject_ptr<NetJob>(new NetJob(tr("Modpack download"), APPLICATION->network()));
+auto dl_job = unique_qobject_ptr<NetJob>(new NetJob(tr("Modpack download"), APPLICATION->network()));
 dl_job->addNetAction(Net::ApiDownload::makeCached(dl_url, entry));
 auto archivePath = entry->getFullPath();
 bool dl_success = false;
