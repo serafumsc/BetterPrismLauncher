@@ -309,3 +309,10 @@ ui->toggleListButton->setText(tr("Show article list"));
 else
 ui->toggleListButton->setText(tr("Hide article list"));
 }
+void NewsDialog::selectSourceTab(int index)
+{
+    if (m_sourceTabs && index >= 0 && index < m_sourceTabs->count()) {
+        m_sourceTabs->setCurrentIndex(index);
+    }
+}
+
