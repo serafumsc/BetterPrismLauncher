@@ -1425,73 +1425,81 @@ QString url;
 };
 auto* sitesData = new QList<SiteEntry>();
 connect(dlg, &QObject::destroyed, this, std::bind(sitesData { delete sitesData; }));
-auto updateList = [listWidget, searchEdit, catCombo, sitesData]() {
-listWidget->clear();
-const QString query = searchEdit->text().trimmed().toLower();
-const QString selectedCat = catCombo->currentData().toString();
-for (const auto& s : *sitesData) {
-if (!selectedCat.isEmpty() && s.cat != selectedCat)
-continue;
-if (!query.isEmpty() && !s.name.toLower().contains(query) && !s.url.toLower().contains(query) &&
-!s.cat.toLower().contains(query))
-continue;
-auto* item = new QListWidgetItem(QString("[%1] %2 — %3").arg(s.cat, s.name, s.url), listWidget);
-item->setData(Qt::UserRole, s.url);
-item->setToolTip(QObject::tr("Double-click to open %1").arg(s.url));
-}
+        auto updateList = [listWidget, searchEdit, catCombo, sitesData]() {
+            listWidget->clear();
+            const QString query = searchEdit->text().trimmed().toLower();
+            const QString selectedCat = catCombo->currentData().toString();
+
+            for (const auto& s : *sitesData) {
+                if (!selectedCat.isEmpty() && s.cat != selectedCat)
+                    continue;
+                if (!query.isEmpty() && !s.name.toLower().contains(query) && !s.url.toLower().contains(query) &&
+                    !s.cat.toLower().contains(query))
+                    continue;
+
+                auto* item = new QListWidgetItem(QString("[%1] %2 — %3").arg(s.cat, s.name, s.url), listWidget);
+                item->setData(Qt::UserRole, s.url);
+                item->setToolTip(QObject::tr("Double-click to open %1").arg(s.url));
+            }
+        };
+
+        auto loadData = [dlg, listWidget, catCombo, sitesData, updateList]() {
+            listWidget->clear();
+            listWidget->addItem(QObject::tr("Loading sites from metadata..."));
+            auto* nam = new QNetworkAccessManager(dlg);
+            QString baseUrl = BuildConfig.META_URL;
+            if (!baseUrl.endsWith('/'))
+                baseUrl += '/';
+            QNetworkRequest req(QUrl(baseUrl + "sites/index.json"));
+            req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+            auto* reply = nam->get(req);
+
+            QObject::connect(reply, &QNetworkReply::finished, dlg, [reply, nam, listWidget, catCombo, sitesData, updateList]() {
+                reply->deleteLater();
+                nam->deleteLater();
+                sitesData->clear();
+
+                if (reply->error() != QNetworkReply::NoError) {
+                    listWidget->clear();
+                    listWidget->addItem(QObject::tr("Error loading sites: %1").arg(reply->errorString()));
+                    return;
+                }
+
+                const auto doc = QJsonDocument::fromJson(reply->readAll());
+                const auto cats = doc.object()["categories"].toObject();
+                const QString currentCat = catCombo->currentData().toString();
+                catCombo->blockSignals(true);
+                catCombo->clear();
+                catCombo->addItem(QObject::tr("All Categories"), "");
+
+                for (const QString& catName : cats.keys()) {
+                    catCombo->addItem(catName, catName);
+                    const auto arr = cats[catName].toArray();
+                    for (const auto& val : arr) {
+                        const auto obj = val.toObject();
+                        sitesData->append({ catName, obj["name"].toString(), obj["url"].toString() });
+                    }
+                }
+                int idx = catCombo->findData(currentCat);
+                if (idx >= 0)
+                    catCombo->setCurrentIndex(idx);
+                catCombo->blockSignals(false);
+                updateList();
+           });
+        };
+
+        connect(searchEdit, &QLineEdit::textChanged, dlg, updateList);
+        connect(catCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), dlg, updateList);
+        connect(refreshBtn, &QPushButton::clicked, dlg, loadData);
+        connect(listWidget, &QListWidget::itemDoubleClicked, dlg, [](QListWidgetItem* item) {
+            QString url = item->data(Qt::UserRole).toString();
+            if (!url.isEmpty())
+                DesktopServices::openUrl(QUrl(url));
+     });
+        loadData();
+        dlg->show();
+    });
 });
-auto loadData = std::bind(dlg, listWidget, catCombo, sitesData, updateList {
-listWidget->clear();
-listWidget->addItem(QObject::tr("Loading sites from metadata..."));
-auto* nam = new QNetworkAccessManager(dlg);
-QString baseUrl = BuildConfig.META_URL;
-if (!baseUrl.endsWith('/'))
-baseUrl += '/';
-QNetworkRequest req(QUrl(baseUrl + "sites/index.json"));
-req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-auto* reply = nam->get(req);
-auto loadData = [dlg, listWidget, catCombo, sitesData, updateList]() {
-reply->deleteLater();
-nam->deleteLater();
-sitesData->clear();
-if (reply->error() != QNetworkReply::NoError) {
-listWidget->clear();
-listWidget->addItem(QObject::tr("Error loading sites: %1").arg(reply->errorString()));
-return;
-}
-const auto doc = QJsonDocument::fromJson(reply->readAll());
-const auto cats = doc.object()["categories"].toObject();
-const QString currentCat = catCombo->currentData().toString();
-catCombo->blockSignals(true);
-catCombo->clear();
-catCombo->addItem(QObject::tr("All Categories"), "");
-for (const QString& catName : cats.keys()) {
-catCombo->addItem(catName, catName);
-const auto arr = cats[catName].toArray();
-for (const auto& val : arr) {
-const auto obj = val.toObject();
-sitesData->append({ catName, obj["name"].toString(), obj["url"].toString() });
-}
-}
-int idx = catCombo->findData(currentCat);
-if (idx >= 0)
-catCombo->setCurrentIndex(idx);
-catCombo->blockSignals(false);
-updateList();
-}));
-});
-connect(searchEdit, &QLineEdit::textChanged, dlg, updateList);
-connect(catCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), dlg, updateList);
-connect(refreshBtn, &QPushButton::clicked, dlg, loadData);
-connect(listWidget, &QListWidget::itemDoubleClicked, dlg, std::bind([](QListWidgetItem* item) {
-QString url = item->data(Qt::UserRole).toString();
-if (!url.isEmpty())
-DesktopServices::openUrl(QUrl(url));
-}, std::placeholders::_1));
-loadData();
-dlg->show();
-}));
-}
 void MainWindow::reloadMinecraftSites() {}
 
 
