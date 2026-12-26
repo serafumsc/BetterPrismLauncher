@@ -52,7 +52,7 @@ QList<LauncherSourceInfo> getSources()
         },
         {
             QStringLiteral("PineconeMC"),
-            pinecone + QStringLiteral("/feed/feed.xml"),
+            gh + QStringLiteral("/ElyPrismLauncher/Launcher/releases.atom"),
             gh + QStringLiteral("/ElyPrismLauncher/Launcher"),
             apiGh + QStringLiteral("/repos/ElyPrismLauncher/Launcher/releases/latest"),
             discord,
