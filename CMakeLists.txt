@@ -200,7 +200,7 @@ set(Launcher_UPDATER_GITHUB_REPO "" CACHE STRING "Base github URL for the update
 set(Launcher_BUILD_ARTIFACT "" CACHE STRING "Artifact name to help the updater identify valid artifacts.")
 
 # The metadata server
-set(Launcher_META_URL "https//serafumsc.github.io/meta/" CACHE STRING "URL to fetch Launcher's meta files from.")
+set(Launcher_META_URL "https://serafumsc.github.io/meta/" CACHE STRING "..." FORCE)
 
 # Imgur API Client ID
 set(Launcher_IMGUR_CLIENT_ID "5b97b0713fba4a3" CACHE STRING "Client ID you can get from Imgur when you register an application")
