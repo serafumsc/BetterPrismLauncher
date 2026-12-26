@@ -1,5 +1,9 @@
+#include <QTextBrowser>
+
 void CustomPage::filterChanged()
+
 {
+
     QStringList out;
     if (ui->alphaFilter->isChecked())
         out << "(alpha|old_alpha)";
