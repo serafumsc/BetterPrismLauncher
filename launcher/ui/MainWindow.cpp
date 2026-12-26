@@ -1399,7 +1399,7 @@ m_sitesButton->setText(tr("Minecraft Sites"));
 m_sitesButton->setIcon(QIcon::fromTheme("wiki"));
 m_sitesButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 ui->mainToolBar->insertWidget(ui->actionAccountsButton, m_sitesButton);
-connect(m_sitesButton, &QToolButton::clicked, this, std::bind(this {
+connect(m_sitesButton, &QToolButton::clicked, this, [this]() {
 auto* dlg = new QDialog(this);
 dlg->setAttribute(Qt::WA_DeleteOnClose);
 dlg->setWindowTitle(tr("Minecraft Sites Catalog"));
