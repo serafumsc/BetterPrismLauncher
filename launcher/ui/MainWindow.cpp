@@ -892,7 +892,7 @@ void MainWindow::on_actionAddInstance_triggered()
 {
 addInstance();
 }
-void MainWindow::processURLs(QList urls)
+void MainWindow::processURLs(QList<QUrl> urls)
 {
 for (auto& url : urls) {
 if (url.isEmpty() || url.toString().trimmed().isEmpty())
@@ -1499,8 +1499,9 @@ connect(dlg, &QObject::destroyed, this, [sitesData]() { delete sitesData; });
         loadData();
         dlg->show();
     });
-});
 void MainWindow::reloadMinecraftSites() {}
 
 
 
+
+    
