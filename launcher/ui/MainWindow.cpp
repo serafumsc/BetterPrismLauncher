@@ -918,8 +918,8 @@ continue;
 if (query.allQueryItemValues("addonId").isEmpty() || query.allQueryItemValues("fileId").isEmpty()) {
 continue;
 }
-query.allQueryItemValues("addonId")[0];
-query.allQueryItemValues("fileid")[0];;
+auto addonId = query.allQueryItemValues("addonId")[0];
+auto fileId = query.allQueryItemValues("fileId")[0];
 extra_info.insert("pack_id", addonId);
 extra_info.insert("pack_version_id", fileId);
 auto api = FlameAPI();
