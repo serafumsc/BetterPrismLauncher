@@ -415,7 +415,7 @@ req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLe
 auto* reply = newsNam->get(req);
 const int tabIdx = b.tabIndex;
 const QString srcTitle = b.title;
-connect(reply, &QNetworkReply::finished, this, this, reply, tabIdx, srcTitle, tickerList, tickerTabs, clearedDefaults {
+connect(reply, &QNetworkReply::finished, this, [this, reply, tabIdx, srcTitle, tickerList, tickerTabs, clearedDefaults]() {
 reply->deleteLater();
 if (reply->error() != QNetworkReply::NoError)
 return;
@@ -696,7 +696,7 @@ if (APPLICATION->settings()->get("ApplicationTheme").toString() == theme->id()) 
 themeAction->setChecked(true);
 }
 themeAction->setActionGroup(themesGroup);
-onnect(themeAction, &QAction::triggered, this, [theme]() {
+connect(themeAction, &QAction::triggered, this, [theme]() {
 APPLICATION->themeManager()->setApplicationTheme(theme->id());
 APPLICATION->settings()->set("ApplicationTheme", theme->id());
 });
