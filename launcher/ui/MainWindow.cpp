@@ -1212,7 +1212,7 @@ if (!m_selectedInstance || m_selectedInstance->isRunning())
 return;
 auto id = m_selectedInstance->id();
 auto response = CustomMessageBox::selectable(this, tr("Confirm Deletion"),
-tr("Are you sure you want to delete "%1"?").arg(m_selectedInstance->name()),
+tr("Are you sure you want to delete \"%1\"?").arg(m_selectedInstance->name()),
 QMessageBox::Warning, QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
 ->exec();
 if (response != QMessageBox::Yes || !checkLinkedInstances(id, this, tr("Deleting")))
