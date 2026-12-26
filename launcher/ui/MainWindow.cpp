@@ -1496,12 +1496,15 @@ connect(dlg, &QObject::destroyed, this, [sitesData]() { delete sitesData; });
             if (!url.isEmpty())
                 DesktopServices::openUrl(QUrl(url));
      });
-        loadData();
+                 loadData();
         dlg->show();
     });
+}
+
 void MainWindow::reloadMinecraftSites() {}
 
 
 
 
-    
+
+
