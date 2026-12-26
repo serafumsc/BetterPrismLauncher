@@ -691,10 +691,10 @@ if (APPLICATION->settings()->get("ApplicationTheme").toString() == theme->id()) 
 themeAction->setChecked(true);
 }
 themeAction->setActionGroup(themesGroup);
-connect(themeAction, &QAction::triggered, this, std::bind(theme {
-APPLICATION->themeManager()->setApplicationTheme(theme->id());
-APPLICATION->settings()->set("ApplicationTheme", theme->id());
-}));
+connect(themeAction, &QAction::triggered, this, [theme]() {
+    APPLICATION->themeManager()->setApplicationTheme(theme->id());
+    APPLICATION->settings()->set("ApplicationTheme", theme->id());
+};
 }
 ui->actionChangeTheme->setMenu(themeMenu);
 }
