@@ -17,27 +17,36 @@
 
 namespace {
 struct LauncherSourceInfo {
-    QList<LauncherSourceInfo> getSources()
+    QString name;
+    QString feedUrl;
+    QString githubUrl;
+    QString githubApiReleaseUrl;
+    QString discordUrl;
+    QString wikiUrl;
+};
+
+QList<LauncherSourceInfo> getSources()
 {
-    const QString gh = QStringLiteral("https://github.com");
-    const QString apiGh = QStringLiteral("https://api.github.com");
-    const QString prism = QStringLiteral("https://prismlauncher.org");
-    const QString pinecone = QStringLiteral("https://pineconemc.ru");
+    const QString gh = QStringLiteral("https://") + QStringLiteral("github.com");
+    const QString apiGh = QStringLiteral("https://") + QStringLiteral("api.") + QStringLiteral("github.com");
+    const QString prism = QStringLiteral("https://") + QStringLiteral("prismlauncher.org");
+    const QString pinecone = QStringLiteral("https://") + QStringLiteral("pineconemc.ru");
+    const QString discord = QStringLiteral("https://") + QStringLiteral("discord.gg/5kcBCvnbTp");
 
     return {
         {
             QStringLiteral("BetterPrismLauncher"),
             gh + QStringLiteral("/serafumsc/BetterPrismLauncher/releases.atom"),
             gh + QStringLiteral("/serafumsc/BetterPrismLauncher"),
-            apiGh + QStringLiteral("repos/serafumsc/BetterPrismLauncher/releases/latest"),
-            QStringLiteral("https://discord.gg"),
+            apiGh + QStringLiteral("/repos/serafumsc/BetterPrismLauncher/releases/latest"),
+            discord,
             QStringLiteral("https://minecraft.wiki"),
         },
         {
             QStringLiteral("PrismLauncher"),
             prism + QStringLiteral("/feed/feed.xml"),
             gh + QStringLiteral("/PrismLauncher/PrismLauncher"),
-            apiGh + QStringLiteral("repos/PrismLauncher/PrismLauncher/releases/latest"),
+            apiGh + QStringLiteral("/repos/PrismLauncher/PrismLauncher/releases/latest"),
             prism + QStringLiteral("/discord"),
             prism + QStringLiteral("/wiki/"),
         },
@@ -45,8 +54,8 @@ struct LauncherSourceInfo {
             QStringLiteral("PineconeMC"),
             pinecone + QStringLiteral("/feed/feed.xml"),
             gh + QStringLiteral("/ElyPrismLauncher/Launcher"),
-            apiGh + QStringLiteral("repos/ElyPrismLauncher/Launcher/releases/latest"),
-            QStringLiteral("https://discord.gg"),
+            apiGh + QStringLiteral("/repos/ElyPrismLauncher/Launcher/releases/latest"),
+            discord,
             prism + QStringLiteral("/wiki/"),
         },
     };
@@ -157,7 +166,7 @@ NewsDialog::NewsDialog(QList<NewsEntryPtr> entries, QWidget* parent)
 
     m_article_list_hidden = ui->articleListWidget->isHidden();
 
-    connect(this, &QDialog::finished, this, [this] {
+    connect(this, &QDialog::finished, this, [this]() {
         APPLICATION->settings()->set("NewsGeometry", QString::fromUtf8(saveGeometry().toBase64()));
     });
     const QByteArray base64Geometry = APPLICATION->settings()->get("NewsGeometry").toString().toUtf8();
@@ -252,7 +261,7 @@ void NewsDialog::loadFeedForSource(int index)
 
 void NewsDialog::onUpdateClicked()
 {
-    const auto sources = getSources();
+const auto sources = getSources();
 const int idx = m_sourceTabs->currentIndex();
 if (idx < 0 || idx >= sources.size())
 return;
@@ -263,10 +272,11 @@ req.setHeader(QNetworkRequest::UserAgentHeader, BuildConfig.USER_AGENT);
 req.setRawHeader("Accept", "application/vnd.github+json");
 req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 auto* reply = m_nam->get(req);
-connect(reply, &QNetworkReply::finished, this, this, reply, src {
+connect(reply, &QNetworkReply::finished, this, [this, reply, src]() {
 reply->deleteLater();
 if (reply->error() != QNetworkReply::NoError) {
-QMessageBox::information(this, tr("Проверка обновлений — %1").arg(src.name),
+QMessageBox::information(
+this, tr("Проверка обновлений — %1").arg(src.name),
 tr("Не удалось получить список релизов с GitHub (%1).\nОткрыть страницу релизов вручную?")
 .arg(reply->errorString()));
 return;
@@ -311,8 +321,7 @@ ui->toggleListButton->setText(tr("Hide article list"));
 }
 void NewsDialog::selectSourceTab(int index)
 {
-    if (m_sourceTabs && index >= 0 && index < m_sourceTabs->count()) {
-        m_sourceTabs->setCurrentIndex(index);
-    }
+if (m_sourceTabs && index >= 0 && index < m_sourceTabs->count()) {
+m_sourceTabs->setCurrentIndex(index);
 }
-
+}
