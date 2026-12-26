@@ -394,7 +394,7 @@ tickerList->append(QStringLiteral("[PineconeMC] Archive & Legacy Fork"));
 tickerTabs->append(2);
 auto* tickerIdx = new int(0);
 auto* tickerTimer = new QTimer(this);
-connect(reply, &QNetworkReply::finished, this, [this, reply, tabIdx, srcTitle, tickerList, tickerTabs, clearedDefaults]() {
+connect(tickerTimer, &QTimer::timeout, this, [this, tickerList, tickerTabs, tickerIdx]() {
 if (tickerList->isEmpty())
 return;
 if (*tickerIdx >= tickerList->size())
