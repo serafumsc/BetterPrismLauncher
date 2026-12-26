@@ -30,6 +30,7 @@
 #include <QNetworkRequest>
 #include <QPainter>
 #include <QPolygonF>
+#include <QProcess>
 #include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
@@ -176,10 +177,10 @@ struct BranchSpec {
 QList<BranchSpec> getBranches()
 {
     const QString gh = QStringLiteral("https://github.com");
-    const QString api = QStringLiteral("https://") + QStringLiteral("https://github.com");
+    const QString api = QStringLiteral("https://github.com");
     const QString prism = QStringLiteral("https://prismlauncher.org");
     const QString pinecone = QStringLiteral("https://pineconemc.ru");
-    const QString discord = QStringLiteral("https://discord.gg") + QStringLiteral("/5kcBCvnbTp");
+    const QString discord = QStringLiteral("https://discord.gg");
 
     return {
         { QStringLiteral("BetterPrismLauncher"), 0,
@@ -211,7 +212,7 @@ void triggerBranchReleaseCheck(QWidget* parent, const BranchSpec& b)
     req.setRawHeader("Accept", "application/vnd.github+json");
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     auto* reply = nam->get(req);
-    QObject::connect(reply, &QNetworkReply::finished, parent, std::bind([parent, reply, nam, b]() {
+    QObject::connect(reply, &QNetworkReply::finished, parent, [parent, reply, nam, b]() {
         reply->deleteLater();
         nam->deleteLater();
         if (reply->error() != QNetworkReply::NoError) {
@@ -232,7 +233,7 @@ void triggerBranchReleaseCheck(QWidget* parent, const BranchSpec& b)
         if (ans == QMessageBox::Yes) {
             DesktopServices::openUrl(QUrl(htmlUrl.isEmpty() ? (b.ghUrl + QStringLiteral("/releases")) : htmlUrl));
         }
-    }));
+    });
 }
 }  // namespace
 
@@ -248,7 +249,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     // instance toolbar stuff
     {
-        connect(ui->instanceToolBar, &QToolBar::orientationChanged, this, std::bind(&QToolBar::setOrientation, ui->instanceToolBar, Qt::Vertical));
+        connect(ui->instanceToolBar, &QToolBar::orientationChanged, this, [this]() {
+            ui->instanceToolBar->setOrientation(Qt::Vertical);
+        });
 
         changeIconButton = new LabeledToolButton(this);
         changeIconButton->setObjectName(QStringLiteral("changeIconButton"));
@@ -391,7 +394,7 @@ tickerList->append(QStringLiteral("[PineconeMC] Archive & Legacy Fork"));
 tickerTabs->append(2);
 auto* tickerIdx = new int(0);
 auto* tickerTimer = new QTimer(this);
-connect(tickerTimer, &QTimer::timeout, this, std::bind(this, tickerList, tickerTabs, tickerIdx {
+connect(tickerTimer, &QTimer::timeout, this, this, tickerList, tickerTabs, tickerIdx {
 if (tickerList->isEmpty())
 return;
 if (*tickerIdx >= tickerList->size())
@@ -401,7 +404,7 @@ newsLabel->setText(tickerList->at(*tickerIdx));
 newsLabel->setIcon(makeOfflineLauncherIcon(tab));
 newsLabel->setProperty("branchTab", tab);
 *tickerIdx = (*tickerIdx + 1) % tickerList->size();
-}));
+});
 tickerTimer->start(7000);
 auto* newsNam = new QNetworkAccessManager(this);
 auto* clearedDefaults = new bool(false);
@@ -412,7 +415,7 @@ req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLe
 auto* reply = newsNam->get(req);
 const int tabIdx = b.tabIndex;
 const QString srcTitle = b.title;
-connect(reply, &QNetworkReply::finished, this, std::bind(this, reply, tabIdx, srcTitle, tickerList, tickerTabs, clearedDefaults {
+connect(reply, &QNetworkReply::finished, this, this, reply, tabIdx, srcTitle, tickerList, tickerTabs, clearedDefaults {
 reply->deleteLater();
 if (reply->error() != QNetworkReply::NoError)
 return;
@@ -441,7 +444,7 @@ break;
 }
 }
 }
-}));
+});
 }
 newsLabel->setText(tickerList->at(0));
 newsLabel->setIcon(makeOfflineLauncherIcon(0));
@@ -457,7 +460,7 @@ auto delegate = new ListViewDelegate(this);
 view->setItemDelegate(delegate);
 view->setFrameShape(QFrame::NoFrame);
 view->setAttribute(Qt::WA_MacShowFocusRect, false);
-connect(delegate, &ListViewDelegate::textChanged, this, std::bind([this](QString before, QString after) {
+connect(delegate, &ListViewDelegate::textChanged, this, [this](QString before, QString after) {
 if (auto newRoot = askToUpdateInstanceDirName(m_selectedInstance, before, after, this); !newRoot.isEmpty()) {
 auto oldID = m_selectedInstance->id();
 auto newID = QFileInfo(newRoot).fileName();
@@ -466,7 +469,7 @@ if (!origGroup.isEmpty()) {
 APPLICATION->instances()->setInstanceGroup(newID, origGroup);
 }
 }
-}, std::placeholders::_1, std::placeholders::_2));
+});
 view->installEventFilter(this);
 view->setContextMenuPolicy(Qt::CustomContextMenu);
 connect(view, &QWidget::customContextMenuRequested, this, &MainWindow::showInstanceContextMenu);
@@ -476,7 +479,9 @@ proxymodel->setSourceModel(APPLICATION->instances());
 proxymodel->sort(0);
 connect(proxymodel, &InstanceProxyModel::dataChanged, this, &MainWindow::instanceDataChanged);
 view->setModel(proxymodel);
-view->setSourceOfGroupCollapseStatus(std::bind(&InstanceList::isGroupCollapsed, APPLICATION->instances(), std::placeholders::_1));
+view->setSourceOfGroupCollapseStatus([](const QString& group) {
+return APPLICATION->instances()->isGroupCollapsed(group);
+});
 connect(view, &InstanceView::groupStateChanged, APPLICATION->instances(), &InstanceList::on_GroupStateChanged);
 ui->horizontalLayout->addWidget(view);
 }
@@ -646,10 +651,10 @@ actions.prepend(actionVoid);
 actions.append(actionCreateInstance);
 if (!group.isNull()) {
 QAction* actionDeleteGroup = new QAction(tr("&Delete group"), this);
-connect(actionDeleteGroup, &QAction::triggered, this, std::bind(&MainWindow::deleteGroup, this, group));
+connect(actionDeleteGroup, &QAction::triggered, this, this, group { deleteGroup(group); });
 actions.append(actionDeleteGroup);
 QAction* actionRenameGroup = new QAction(tr("&Rename group"), this);
-connect(actionRenameGroup, &QAction::triggered, this, std::bind(&MainWindow::renameGroup, this, group));
+connect(actionRenameGroup, &QAction::triggered, this, this, group { renameGroup(group); });
 actions.append(actionRenameGroup);
 }
 }
@@ -691,10 +696,10 @@ if (APPLICATION->settings()->get("ApplicationTheme").toString() == theme->id()) 
 themeAction->setChecked(true);
 }
 themeAction->setActionGroup(themesGroup);
-connect(themeAction, &QAction::triggered, this, [theme]() {
-    APPLICATION->themeManager()->setApplicationTheme(theme->id());
-    APPLICATION->settings()->set("ApplicationTheme", theme->id());
-};
+connect(themeAction, &QAction::triggered, this, theme {
+APPLICATION->themeManager()->setApplicationTheme(theme->id());
+APPLICATION->settings()->set("ApplicationTheme", theme->id());
+});
 }
 ui->actionChangeTheme->setMenu(themeMenu);
 }
@@ -825,22 +830,22 @@ view->viewport()->repaint();
 }
 void MainWindow::runModalTask(Task* task)
 {
-    connect(task, &Task::failed, this, [this](QString reason) {
-        CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
-    };
-    connect(task, &Task::succeeded, this, [this, task]() {
-        QStringList warnings = task->warnings();
-        if (warnings.count()) {
-            CustomMessageBox::selectable(this, tr("Warnings"), warnings.join('\n'), QMessageBox::Warning)->show();
-        }
-    };
-    connect(task, &Task::aborted, this, [this]() {
-        CustomMessageBox::selectable(this, tr("Task aborted"), tr("The task has been aborted by the user."), QMessageBox::Information)
-            ->show();
-    };
-    ProgressDialog loadDialog(this);
-    loadDialog.setSkipButton(true, tr("Abort"));
-    loadDialog.execWithTask(task);
+connect(task, &Task::failed, this, [this](QString reason) {
+CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
+});
+connect(task, &Task::succeeded, this, this, task {
+QStringList warnings = task->warnings();
+if (warnings.count()) {
+CustomMessageBox::selectable(this, tr("Warnings"), warnings.join('\n'), QMessageBox::Warning)->show();
+}
+});
+connect(task, &Task::aborted, this, this {
+CustomMessageBox::selectable(this, tr("Task aborted"), tr("The task has been aborted by the user."), QMessageBox::Information)
+->show();
+});
+ProgressDialog loadDialog(this);
+loadDialog.setSkipButton(true, tr("Abort"));
+loadDialog.execWithTask(task);
 }
 void MainWindow::instanceFromInstanceTask(InstanceTask* rawTask)
 {
@@ -892,7 +897,7 @@ void MainWindow::on_actionAddInstance_triggered()
 {
 addInstance();
 }
-void MainWindow::processURLs(QList<QUrl> urls)
+void MainWindow::processURLs(QList urls)
 {
 for (auto& url : urls) {
 if (url.isEmpty() || url.toString().trimmed().isEmpty())
@@ -919,15 +924,15 @@ extra_info.insert("pack_id", addonId);
 extra_info.insert("pack_version_id", fileId);
 auto api = FlameAPI();
 auto [job, array] = api.getFile(addonId, fileId);
-c                connect(job.get(), &Task::failed, this, [this](QString reason) {
-                    CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
-                };
-                connect(job.get(), &Task::succeeded, this, [array, &dl_url, &version]() {
-                    auto doc = Json::requireDocument(*array);
-                    auto data = doc.object()["data"].toObject();
-                    version = FlameMod::loadIndexedPackVersion(data);
-                    dl_url = QUrl(version.downloadUrl);
-                };
+connect(job.get(), &Task::failed, this, [this](QString reason) {
+CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
+});
+connect(job.get(), &Task::succeeded, this, array, &dl_url, &version {
+auto doc = Json::requireDocument(array);
+auto data = doc.object()["data"].toObject();
+version = FlameMod::loadIndexedPackVersion(data);
+dl_url = QUrl(version.downloadUrl);
+});
 ProgressDialog dlUrlDialod(this);
 dlUrlDialod.setSkipButton(true, tr("Abort"));
 dlUrlDialod.execWithTask(job.get());
@@ -960,10 +965,10 @@ auto dl_job = unique_qobject_ptr(new NetJob(tr("Modpack download"), APPLICATION-
 dl_job->addNetAction(Net::ApiDownload::makeCached(dl_url, entry));
 auto archivePath = entry->getFullPath();
 bool dl_success = false;
-            connect(dl_job.get(), &Task::failed, this, [this](QString reason) {
-                CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
-            };
-            connect(dl_job.get(), &Task::succeeded, this, [&dl_success]() { dl_success = true; });
+connect(dl_job.get(), &Task::failed, this, [this](QString reason) {
+CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
+});
+connect(dl_job.get(), &Task::succeeded, this, &dl_success { dl_success = true; });
 ProgressDialog dlUrlDialod(this);
 dlUrlDialod.setSkipButton(true, tr("Abort"));
 dlUrlDialod.execWithTask(dl_job.get());
@@ -988,7 +993,7 @@ ImportResourceDialog dlg(localFileName, type, this);
 if (dlg.exec() != QDialog::Accepted)
 continue;
 auto inst = APPLICATION->instances()->getInstanceById(dlg.selectedInstanceKey);
-auto minecraftInst = dynamic_cast<MinecraftInstance*>(inst);
+auto minecraftInst = dynamic_cast<MinecraftInstance>(inst);
 switch (type) {
 case ModPlatform::ResourceType::ResourcePack:
 minecraftInst->resourcePackList()->installResourceWithFlameMetadata(localFileName, version);
@@ -1167,7 +1172,7 @@ void MainWindow::on_actionAddToPATH_triggered()
 auto binaryPath = APPLICATION->applicationFilePath();
 auto targetPath = QString("/usr/local/bin/%1").arg(BuildConfig.LAUNCHER_APP_BINARY_NAME);
 QStringList args;
-args << "-e" << QString("do shell script "mkdir -p /usr/local/bin && ln -sf '%1' '%2'" with administrator privileges").arg(binaryPath, targetPath);
+args << "-e" << QString(R"(do shell script "mkdir -p /usr/local/bin && ln -sf '%1' '%2'" with administrator privileges)").arg(binaryPath, targetPath);
 QProcess::execute("/usr/bin/osascript", args);
 }
 #endif
@@ -1212,7 +1217,7 @@ if (!m_selectedInstance || m_selectedInstance->isRunning())
 return;
 auto id = m_selectedInstance->id();
 auto response = CustomMessageBox::selectable(this, tr("Confirm Deletion"),
-tr("Are you sure you want to delete \"%1\"?").arg(m_selectedInstance->name()),
+tr("Are you sure you want to delete "%1"?").arg(m_selectedInstance->name()),
 QMessageBox::Warning, QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
 ->exec();
 if (response != QMessageBox::Yes || !checkLinkedInstances(id, this, tr("Deleting")))
@@ -1399,7 +1404,7 @@ m_sitesButton->setText(tr("Minecraft Sites"));
 m_sitesButton->setIcon(QIcon::fromTheme("wiki"));
 m_sitesButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 ui->mainToolBar->insertWidget(ui->actionAccountsButton, m_sitesButton);
-connect(m_sitesButton, &QToolButton::clicked, this, [this]() {
+connect(m_sitesButton, &QToolButton::clicked, this, this {
 auto* dlg = new QDialog(this);
 dlg->setAttribute(Qt::WA_DeleteOnClose);
 dlg->setWindowTitle(tr("Minecraft Sites Catalog"));
@@ -1423,88 +1428,76 @@ QString cat;
 QString name;
 QString url;
 };
-auto* sitesData = new QList<SiteEntry>();
-connect(dlg, &QObject::destroyed, this, [sitesData]() { delete sitesData; });
-        auto updateList = [listWidget, searchEdit, catCombo, sitesData]() {
-            listWidget->clear();
-            const QString query = searchEdit->text().trimmed().toLower();
-            const QString selectedCat = catCombo->currentData().toString();
-
-            for (const auto& s : *sitesData) {
-                if (!selectedCat.isEmpty() && s.cat != selectedCat)
-                    continue;
-                if (!query.isEmpty() && !s.name.toLower().contains(query) && !s.url.toLower().contains(query) &&
-                    !s.cat.toLower().contains(query))
-                    continue;
-
-                auto* item = new QListWidgetItem(QString("[%1] %2 — %3").arg(s.cat, s.name, s.url), listWidget);
-                item->setData(Qt::UserRole, s.url);
-                item->setToolTip(QObject::tr("Double-click to open %1").arg(s.url));
-            }
-        };
-
-        auto loadData = [dlg, listWidget, catCombo, sitesData, updateList]() {
-            listWidget->clear();
-            listWidget->addItem(QObject::tr("Loading sites from metadata..."));
-            auto* nam = new QNetworkAccessManager(dlg);
-            QString baseUrl = BuildConfig.META_URL;
-            if (!baseUrl.endsWith('/'))
-                baseUrl += '/';
-            QNetworkRequest req(QUrl(baseUrl + "sites/index.json"));
-            req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-            auto* reply = nam->get(req);
-
-            QObject::connect(reply, &QNetworkReply::finished, dlg, [reply, nam, listWidget, catCombo, sitesData, updateList]() {
-                reply->deleteLater();
-                nam->deleteLater();
-                sitesData->clear();
-
-                if (reply->error() != QNetworkReply::NoError) {
-                    listWidget->clear();
-                    listWidget->addItem(QObject::tr("Error loading sites: %1").arg(reply->errorString()));
-                    return;
-                }
-
-                const auto doc = QJsonDocument::fromJson(reply->readAll());
-                const auto cats = doc.object()["categories"].toObject();
-                const QString currentCat = catCombo->currentData().toString();
-                catCombo->blockSignals(true);
-                catCombo->clear();
-                catCombo->addItem(QObject::tr("All Categories"), "");
-
-                for (const QString& catName : cats.keys()) {
-                    catCombo->addItem(catName, catName);
-                    const auto arr = cats[catName].toArray();
-                    for (const auto& val : arr) {
-                        const auto obj = val.toObject();
-                        sitesData->append({ catName, obj["name"].toString(), obj["url"].toString() });
-                    }
-                }
-                int idx = catCombo->findData(currentCat);
-                if (idx >= 0)
-                    catCombo->setCurrentIndex(idx);
-                catCombo->blockSignals(false);
-                updateList();
-           });
-        };
-
-        connect(searchEdit, &QLineEdit::textChanged, dlg, updateList);
-        connect(catCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), dlg, updateList);
-        connect(refreshBtn, &QPushButton::clicked, dlg, loadData);
-        connect(listWidget, &QListWidget::itemDoubleClicked, dlg, [](QListWidgetItem* item) {
-            QString url = item->data(Qt::UserRole).toString();
-            if (!url.isEmpty())
-                DesktopServices::openUrl(QUrl(url));
-     });
-                 loadData();
-        dlg->show();
-    });
+auto* sitesData = new QList();
+connect(dlg, &QObject::destroyed, this, sitesData { delete sitesData; });
+auto updateList = listWidget, searchEdit, catCombo, sitesData {
+listWidget->clear();
+const QString query = searchEdit->text().trimmed().toLower();
+const QString selectedCat = catCombo->currentData().toString();
+for (const auto& s : *sitesData) {
+if (!selectedCat.isEmpty() && s.cat != selectedCat)
+continue;
+if (!query.isEmpty() && !s.name.toLower().contains(query) && !s.url.toLower().contains(query) &&
+!s.cat.toLower().contains(query))
+continue;
+auto* item = new QListWidgetItem(QString("[%1] %2 — %3").arg(s.cat, s.name, s.url), listWidget);
+item->setData(Qt::UserRole, s.url);
+item->setToolTip(QObject::tr("Double-click to open %1").arg(s.url));
 }
-
+};
+auto loadData = dlg, listWidget, catCombo, sitesData, updateList {
+listWidget->clear();
+listWidget->addItem(QObject::tr("Loading sites from metadata..."));
+auto* nam = new QNetworkAccessManager(dlg);
+QString baseUrl = BuildConfig.META_URL;
+if (!baseUrl.endsWith('/'))
+baseUrl += '/';
+QNetworkRequest req(QUrl(baseUrl + "sites/index.json"));
+req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+auto* reply = nam->get(req);
+QObject::connect(reply, &QNetworkReply::finished, dlg, reply, nam, listWidget, catCombo, sitesData, updateList {
+reply->deleteLater();
+nam->deleteLater();
+sitesData->clear();
+if (reply->error() != QNetworkReply::NoError) {
+listWidget->clear();
+listWidget->addItem(QObject::tr("Error loading sites: %1").arg(reply->errorString()));
+return;
+}
+const auto doc = QJsonDocument::fromJson(reply->readAll());
+const auto cats = doc.object()["categories"].toObject();
+const QString currentCat = catCombo->currentData().toString();
+catCombo->blockSignals(true);
+catCombo->clear();
+catCombo->addItem(QObject::tr("All Categories"), "");
+for (const QString& catName : cats.keys()) {
+catCombo->addItem(catName, catName);
+const auto arr = cats[catName].toArray();
+for (const auto& val : arr) {
+const auto obj = val.toObject();
+sitesData->append({ catName, obj["name"].toString(), obj["url"].toString() });
+}
+}
+int idx = catCombo->findData(currentCat);
+if (idx >= 0)
+catCombo->setCurrentIndex(idx);
+catCombo->blockSignals(false);
+updateList();
+});
+};
+connect(searchEdit, &QLineEdit::textChanged, dlg, updateList);
+connect(catCombo, QOverload::of(&QComboBox::currentIndexChanged), dlg, updateList);
+connect(refreshBtn, &QPushButton::clicked, dlg, loadData);
+connect(listWidget, &QListWidget::itemDoubleClicked, dlg, [](QListWidgetItem* item) {
+QString url = item->data(Qt::UserRole).toString();
+if (!url.isEmpty())
+DesktopServices::openUrl(QUrl(url));
+});
+loadData();
+dlg->show();
+});
+}
 void MainWindow::reloadMinecraftSites() {}
 
 
-
-
-
-
+        
