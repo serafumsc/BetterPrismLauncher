@@ -1425,7 +1425,7 @@ QString url;
 };
 auto* sitesData = new QList<SiteEntry>();
 connect(dlg, &QObject::destroyed, this, std::bind(sitesData { delete sitesData; }));
-auto updateList = std::bind(listWidget, searchEdit, catCombo, sitesData {
+auto updateList = [listWidget, searchEdit, catCombo, sitesData]() {
 listWidget->clear();
 const QString query = searchEdit->text().trimmed().toLower();
 const QString selectedCat = catCombo->currentData().toString();
@@ -1450,7 +1450,7 @@ baseUrl += '/';
 QNetworkRequest req(QUrl(baseUrl + "sites/index.json"));
 req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 auto* reply = nam->get(req);
-QObject::connect(reply, &QNetworkReply::finished, dlg, std::bind(reply, nam, listWidget, catCombo, sitesData, updateList {
+auto loadData = [dlg, listWidget, catCombo, sitesData, updateList]() {
 reply->deleteLater();
 nam->deleteLater();
 sitesData->clear();
@@ -1493,5 +1493,6 @@ dlg->show();
 }));
 }
 void MainWindow::reloadMinecraftSites() {}
+
 
 
