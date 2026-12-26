@@ -196,11 +196,11 @@ QList<BranchSpec> getBranches()
           prism + QStringLiteral("/wiki/"),
           prism + QStringLiteral("/feed/feed.xml") },
         { QStringLiteral("PineconeMC"), 2,
-          gh + QStringLiteral("/ElyPrismLauncher/Launcher"),
+        gh + QStringLiteral("/ElyPrismLauncher/Launcher"),
           api + QStringLiteral("/ElyPrismLauncher/Launcher/releases/latest"),
           discord,
           prism + QStringLiteral("/wiki/"),
-          pinecone + QStringLiteral("/feed/feed.xml") }
+        gh + QStringLiteral("/ElyPrismLauncher/Launcher/releases.atom") }
     };
 }
 
