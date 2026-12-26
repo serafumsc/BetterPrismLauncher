@@ -19,10 +19,10 @@ class NewsDialog : public QDialog {
     NewsDialog(QList<NewsEntryPtr> entries, QWidget* parent = nullptr);
     ~NewsDialog();
 
-   public slots:
+  public slots:
     void toggleArticleList();
-
-   private slots:
+    void selectSourceTab(int index); 
+private slots:
     void selectedArticleChanged(const QString& new_title);
     void onSourceTabChanged(int index);
     void onUpdateClicked();
