@@ -825,22 +825,22 @@ view->viewport()->repaint();
 }
 void MainWindow::runModalTask(Task* task)
 {
-connect(task, &Task::failed, this, std::bind([this](QString reason) {
-CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
-}, std::placeholders::_1));
-connect(task, &Task::succeeded, this, std::bind(this, task {
-QStringList warnings = task->warnings();
-if (warnings.count()) {
-CustomMessageBox::selectable(this, tr("Warnings"), warnings.join('\n'), QMessageBox::Warning)->show();
-}
-}));
-connect(task, &Task::aborted, this, std::bind(this {
-CustomMessageBox::selectable(this, tr("Task aborted"), tr("The task has been aborted by the user."), QMessageBox::Information)
-->show();
-}));
-ProgressDialog loadDialog(this);
-loadDialog.setSkipButton(true, tr("Abort"));
-loadDialog.execWithTask(task);
+    connect(task, &Task::failed, this, [this](QString reason) {
+        CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
+    };
+    connect(task, &Task::succeeded, this, [this, task]() {
+        QStringList warnings = task->warnings();
+        if (warnings.count()) {
+            CustomMessageBox::selectable(this, tr("Warnings"), warnings.join('\n'), QMessageBox::Warning)->show();
+        }
+    };
+    connect(task, &Task::aborted, this, [this]() {
+        CustomMessageBox::selectable(this, tr("Task aborted"), tr("The task has been aborted by the user."), QMessageBox::Information)
+            ->show();
+    };
+    ProgressDialog loadDialog(this);
+    loadDialog.setSkipButton(true, tr("Abort"));
+    loadDialog.execWithTask(task);
 }
 void MainWindow::instanceFromInstanceTask(InstanceTask* rawTask)
 {
@@ -919,15 +919,15 @@ extra_info.insert("pack_id", addonId);
 extra_info.insert("pack_version_id", fileId);
 auto api = FlameAPI();
 auto [job, array] = api.getFile(addonId, fileId);
-connect(job.get(), &Task::failed, this, std::bind([this](QString reason) {
-CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
-}, std::placeholders::_1));
-connect(job.get(), &Task::succeeded, this, std::bind(array, &dl_url, &version {
-auto doc = Json::requireDocument(*array);
-auto data = doc.object()["data"].toObject();
-version = FlameMod::loadIndexedPackVersion(data);
-dl_url = QUrl(version.downloadUrl);
-}));
+c                connect(job.get(), &Task::failed, this, [this](QString reason) {
+                    CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
+                };
+                connect(job.get(), &Task::succeeded, this, [array, &dl_url, &version]() {
+                    auto doc = Json::requireDocument(*array);
+                    auto data = doc.object()["data"].toObject();
+                    version = FlameMod::loadIndexedPackVersion(data);
+                    dl_url = QUrl(version.downloadUrl);
+                };
 ProgressDialog dlUrlDialod(this);
 dlUrlDialod.setSkipButton(true, tr("Abort"));
 dlUrlDialod.execWithTask(job.get());
@@ -960,10 +960,10 @@ auto dl_job = unique_qobject_ptr(new NetJob(tr("Modpack download"), APPLICATION-
 dl_job->addNetAction(Net::ApiDownload::makeCached(dl_url, entry));
 auto archivePath = entry->getFullPath();
 bool dl_success = false;
-connect(dl_job.get(), &Task::failed, this, std::bind([this](QString reason) {
-CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
-}, std::placeholders::_1));
-connect(dl_job.get(), &Task::succeeded, this, std::bind(&dl_success { dl_success = true; }));
+            connect(dl_job.get(), &Task::failed, this, [this](QString reason) {
+                CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
+            };
+            connect(dl_job.get(), &Task::succeeded, this, [&dl_success]() { dl_success = true; });
 ProgressDialog dlUrlDialod(this);
 dlUrlDialod.setSkipButton(true, tr("Abort"));
 dlUrlDialod.execWithTask(dl_job.get());
