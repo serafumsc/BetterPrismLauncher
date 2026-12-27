@@ -287,6 +287,17 @@ void CustomPage::openInternalChangelog()
 
     dlg->show();
 }
+void CustomPage::setSelectedLoaderVersion(BaseVersion::Ptr) {}
+
+void CustomPage::loaderFilterChanged() {}
+
+void CustomPage::retranslate()
+{
+    ui->retranslateUi(this);
+}
+
+void CustomPage::openedImpl() {}
+
 
 
 
