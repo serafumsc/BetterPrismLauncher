@@ -463,7 +463,7 @@ void CustomPage::openInternalChangelog()
         browser->setHtml(header + htmlText);
     };
 
-        auto loadFromWiki = [dlg, nam, browser, ver, type, wikiUrl, omniUrl, hostWiki, wikiPage, renderCleanHtml, makeLink]() {
+           auto loadFromWiki = [dlg, nam, browser, ver, type, wikiUrl, omniUrl, hostWiki, wikiPage, renderCleanHtml, makeLink]() {
         QUrl apiUrl(hostWiki + "/api.php");
         QUrlQuery q;
         q.addQueryItem("action", "parse");
