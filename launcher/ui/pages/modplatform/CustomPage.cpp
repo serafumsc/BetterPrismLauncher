@@ -135,7 +135,7 @@ QString resolveUpdateAliasRegex(const QString& rawSearch)
     clean.remove(QRegularExpression("^omni[-_]", QRegularExpression::CaseInsensitiveOption));
     clean.remove(QRegularExpression("^betacraft[-_]", QRegularExpression::CaseInsensitiveOption));
 
-    if (clean.startsWith("inf-"))
+        if (clean.startsWith("inf-"))
         return "Java_Edition_Infdev_" + clean.mid(4);
     if (clean.startsWith("in-"))
         return "Java_Edition_Indev_" + clean.mid(3);
