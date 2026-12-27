@@ -112,22 +112,21 @@ if (ui->omniarchiveFilter->isChecked())
 out << "(omniarchive|old_alpha|old_beta)";
 if (ui->aprilFoolsFilter->isChecked())
 out << "(april-fools)";
-const QString regexp = out.isEmpty() ? QStringLiteral("^
-")∶QString("(%1)" close paren colon cap Q cap S t r i n g of open paren " raised to the open paren power % 1 close paren
-")∶𝑄𝑆𝑡𝑟𝑖𝑛𝑔("(%1)
-").arg(out.join('|'));
-ui->versionList->setFilter(BaseVersionList::TypeRole, Filters::regexp(QRegularExpression(regexp)));
-const QString search = ui->versionSearchEdit->text().trimmed();
-const QString aprilFoolsPattern =
-"15w14a|1\.RV-Pre1|3D Shareware v1\.34|20w14infinite|20w14~|22w13oneblockatatime|23w13a_or_b|24w14potato|25w14craftmine";
-QString versionRegex;
-if (!ui->aprilFoolsFilter->isChecked() && !search.isEmpty()) {
-versionRegex = QString("^(?!(%1)$).%2").arg(aprilFoolsPattern, QRegularExpression::escape(search));
-} else if (!ui->aprilFoolsFilter->isChecked()) {
-versionRegex = QString("^(?!(%1)).").arg(aprilFoolsPattern);
-} else if (!search.isEmpty()) {
-versionRegex = QRegularExpression::escape(search);
-}
+    const QString regexp = out.isEmpty() ? QStringLiteral("^$") : QString("^(%1)$").arg(out.join('|'));
+    ui->versionList->setFilter(BaseVersionList::TypeRole, Filters::regexp(QRegularExpression(regexp)));
+
+    const QString search = ui->versionSearchEdit->text().trimmed();
+    const QString aprilFoolsPattern =
+        "15w14a|1\\.RV-Pre1|3D Shareware v1\\.34|20w14infinite|20w14~|22w13oneblockatatime|23w13a_or_b|24w14potato|25w14craftmine";
+
+    QString versionRegex;
+    if (!ui->aprilFoolsFilter->isChecked() && !search.isEmpty()) {
+        versionRegex = QString("^(?!(%1)$).*%2").arg(aprilFoolsPattern, QRegularExpression::escape(search));
+    } else if (!ui->aprilFoolsFilter->isChecked()) {
+        versionRegex = QString("^(?!(%1)$).*$").arg(aprilFoolsPattern);
+    } else if (!search.isEmpty()) {
+        versionRegex = QRegularExpression::escape(search);
+    }
 ui->versionList->setFilter(BaseVersionList::VersionRole,
 Filters::regexp(QRegularExpression(versionRegex, QRegularExpression::CaseInsensitiveOption)));
 }
