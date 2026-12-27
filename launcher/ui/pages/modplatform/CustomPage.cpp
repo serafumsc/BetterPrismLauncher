@@ -262,6 +262,7 @@ void CustomPage::suggestCurrent()
         dialog->setSuggestedPack(verName, new VanillaCreationTask(m_selectedVersion));
     }
 }
+void CustomPage::setSelectedVersion(BaseVersion::Ptr version)
 {
     m_selectedVersion = version;
     const bool strictMcFilter = (m_selectedLoader == "net.minecraftforge" || m_selectedLoader == "net.neoforged" ||
