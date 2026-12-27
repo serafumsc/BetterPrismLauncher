@@ -156,6 +156,28 @@ QString makeLink(const QString& url, const QString& label)
     const QString gt = QString(QChar(62));
     return lt + "a href=\"" + url + "\"" + gt + label + lt + "/a" + gt;
 }
+QString normalizeWikiPageTitle(const QString& rawVer)
+{
+    QString clean = rawVer.trimmed();
+    clean.remove("-lwjgl3", Qt::CaseInsensitive);
+    clean.remove(QRegularExpression("^omni[-_]", QRegularExpression::CaseInsensitiveOption));
+    clean.remove(QRegularExpression("^betacraft[-_]", QRegularExpression::CaseInsensitiveOption));
+
+    if (clean.startsWith("inf-"))
+        return "Java_Edition_Infdev_" + clean.mid(4);
+    if (clean.startsWith("in-"))
+        return "Java_Edition_Indev_" + clean.mid(3);
+    if (clean.startsWith("rd-"))
+        return "Java_Edition_pre-Classic_" + clean;
+    if (clean.startsWith("c0."))
+        return "Java_Edition_Classic_" + clean.mid(1);
+    if (clean.startsWith('a') && clean.size() > 1 && clean[1].isDigit())
+        return "Java_Edition_Alpha_v" + clean.mid(1);
+    if (clean.startsWith('b') && clean.size() > 1 && clean[1].isDigit())
+        return "Java_Edition_Beta_" + clean.mid(1);
+    return "Java_Edition_" + clean;
+}
+
 }  // namespace
 
 CustomPage::CustomPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(parent), dialog(dialog), ui(new Ui::CustomPage)
@@ -240,17 +262,6 @@ void CustomPage::suggestCurrent()
         dialog->setSuggestedPack(verName, new VanillaCreationTask(m_selectedVersion));
     }
 }
-
-void CustomPage::setSelectedVersion(BaseVersion::Ptr version)
-{
-    m_selectedVersion = version;
-    if (m_selectedVersion) {
-ui->loaderVersionList->setFilter(BaseVersionList::ParentVersionRole, Filters::equals(m_selectedVersion->descriptor()));
-}
-suggestCurrent();
-updateChangelogButtons();
-}
-void CustomPage::setSelectedVersion(BaseVersion::Ptr version)
 {
     m_selectedVersion = version;
     const bool strictMcFilter = (m_selectedLoader == "net.minecraftforge" || m_selectedLoader == "net.neoforged" ||
