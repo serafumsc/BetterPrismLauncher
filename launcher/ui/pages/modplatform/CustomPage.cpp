@@ -409,7 +409,7 @@ void CustomPage::openInternalChangelog()
     const QString wikiPage = normalizeWikiPageTitle(ver);
     const QString omniUrl = QStringLiteral("https://") + QStringLiteral("omniarchive.net/");
     const QString hostWiki = QStringLiteral("https://") + QStringLiteral("minecraft.wiki");
-    const QString hostNotes = QStringLiteral("https://") + QStringLiteral("https://mojang.com");
+    const QString hostNotes = QStringLiteral("https://launchercontent.") + QStringLiteral("mojang.com");
     const QString wikiUrl = hostWiki + "/w/" + wikiPage;
 
     auto* dlg = new QDialog(this);
@@ -484,7 +484,7 @@ browser->setHtml(QString("Minecraft %1 (%2): отдельная страница
 makeLink(wikiUrl, "Minecraft Wiki") + " | " + makeLink(omniUrl, "Omniarchive"));
 });
 };
-    const QString hostNotes = QStringLiteral("https://launchercontent.") + QStringLiteral("mojang.com");
+    QNetworkRequest notesReq(QUrl(hostNotes + "/javaPatchNotes.json"));
     notesReq.setHeader(QNetworkRequest::UserAgentHeader, "BetterPrismLauncher/1.1");
     auto* notesReply = nam->get(notesReq);
 
