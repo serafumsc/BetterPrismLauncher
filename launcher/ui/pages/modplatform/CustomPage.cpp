@@ -46,7 +46,7 @@
 #include "minecraft/MinecraftInstance.h"
 #include "minecraft/PackProfile.h"
 #include "ui/dialogs/NewInstanceDialog.h"
-CustomPage::CustomPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(parent), m_dialog(dialog), ui(new Ui::CustomPage)
+CustomPage::CustomPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(parent), dialog(dialog), ui(new Ui::CustomPage)
 {
 ui->setupUi(this);
 connect(ui->refreshBtn, &QPushButton::clicked, this, &CustomPage::refresh);
@@ -76,11 +76,11 @@ return true;
 void CustomPage::setSelectedVersion(BaseVersion::Ptr version)
 {
 m_selectedVersion = version;
-if (m_selectedVersion) {
-m_dialog->setSuggestedPack(m_selectedVersion->name(), new InstanceCreationTask(m_selectedVersion));
-} else {
-m_dialog->setSuggestedPack();
-}
+    if (m_selectedVersion) {
+        dialog->setSuggestedPack(m_selectedVersion->name(), new InstanceCreationTask(m_selectedVersion));
+    } else {
+        dialog->setSuggestedPack();
+    }
 updateChangelogButtons();
 }
 void CustomPage::updateChangelogButtons()
