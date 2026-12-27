@@ -26,19 +26,19 @@
 */
 #include "CustomPage.h"
 #include "ui_CustomPage.h"
-#include 
-#include 
-#include 
-#include 
-#include 
-#include 
-#include 
-#include 
-#include 
-#include 
-#include 
-#include 
-#include 
+#include <QDialog>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QPushButton>
+#include <QRegularExpression>
+#include <QTabBar>
+#include <QTextBrowser>
+#include <QUrl>
+#include <QVBoxLayout>
 #include "Application.h"
 #include "DesktopServices.h"
 #include "Filter.h"
@@ -85,7 +85,7 @@ updateChangelogButtons();
 }
 void CustomPage::updateChangelogButtons()
 {
-const bool hasVer = static_cast(m_selectedVersion);
+const bool hasVer = static_cast<bool>(m_selectedVersion);
 ui->officialChangelogBtn->setEnabled(hasVer);
 ui->internalChangelogBtn->setEnabled(hasVer);
 }
