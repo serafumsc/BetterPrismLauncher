@@ -48,6 +48,7 @@ class CustomPage : public QWidget, public BasePage {
     void suggestCurrent();
 
    private:
+    void updateChangelogButtons();
     bool initialized = false;
     NewInstanceDialog* dialog = nullptr;
     Ui::CustomPage* ui = nullptr;
@@ -56,4 +57,8 @@ class CustomPage : public QWidget, public BasePage {
     BaseVersion::Ptr m_selectedLoaderVersion;
     QString m_selectedLoader;
 };
+
+
+
+
 
