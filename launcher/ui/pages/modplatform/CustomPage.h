@@ -28,9 +28,9 @@ class CustomPage : public QWidget, public BasePage {
 
     void openedImpl() override;
 
-    BaseVersion::Ptr selectedVersion() const;
-    BaseVersion::Ptr selectedLoaderVersion() const;
-    QString selectedLoader() const;
+    BaseVersion::Ptr selectedVersion() const { return m_selectedVersion; }
+    BaseVersion::Ptr selectedLoaderVersion() const { return m_selectedLoaderVersion; }
+    QString selectedLoader() const { return m_selectedLoader; }
 
    public slots:
     void setSelectedVersion(BaseVersion::Ptr version);
@@ -46,9 +46,8 @@ class CustomPage : public QWidget, public BasePage {
     void refresh();
     void loaderRefresh();
     void suggestCurrent();
-
-   private:
     void updateChangelogButtons();
+
     bool initialized = false;
     NewInstanceDialog* dialog = nullptr;
     Ui::CustomPage* ui = nullptr;
@@ -57,8 +56,4 @@ class CustomPage : public QWidget, public BasePage {
     BaseVersion::Ptr m_selectedLoaderVersion;
     QString m_selectedLoader;
 };
-
-
-
-
 
