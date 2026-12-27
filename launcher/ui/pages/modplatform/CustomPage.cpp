@@ -40,6 +40,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include "Application.h"
+#include "InstanceCreationTask.h"
+#include "meta/Index.h"
 #include "DesktopServices.h"
 #include "Filter.h"
 #include "VersionProxyModel.h"
