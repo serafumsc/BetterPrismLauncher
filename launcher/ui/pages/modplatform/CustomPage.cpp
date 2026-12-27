@@ -40,8 +40,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include "Application.h"
-#include "InstanceCreationTask.h"
 #include "meta/Index.h"
+#include "minecraft/VanillaCreationTask.h"
 #include "DesktopServices.h"
 #include "Filter.h"
 #include "VersionProxyModel.h"
@@ -64,7 +64,7 @@ connect(ui->omniarchiveFilter, &QCheckBox::stateChanged, this, &CustomPage::filt
 connect(ui->aprilFoolsFilter, &QCheckBox::stateChanged, this, &CustomPage::filterChanged);
 connect(ui->versionSearchEdit, &QLineEdit::textChanged, this, &CustomPage::filterChanged);
 connect(ui->versionList, &VersionSelectWidget::selectedVersionChanged, this, &CustomPage::setSelectedVersion);
-ui->versionList->initialize(APPLICATION->metadataIndex()->get("net.minecraft"));
+ui->versionList->initialize(APPLICATION->metadataIndex()->get("net.minecraft").get());
 filterChanged();
 }
 CustomPage::~CustomPage()
@@ -78,11 +78,11 @@ return true;
 void CustomPage::setSelectedVersion(BaseVersion::Ptr version)
 {
 m_selectedVersion = version;
-    if (m_selectedVersion) {
-        dialog->setSuggestedPack(m_selectedVersion->name(), new InstanceCreationTask(m_selectedVersion));
-    } else {
-        dialog->setSuggestedPack();
-    }
+if (m_selectedVersion) {
+    dialog->setSuggestedPack(m_selectedVersion->name(), new VanillaCreationTask(m_selectedVersion));
+} else {
+    dialog->setSuggestedPack();
+}
 updateChangelogButtons();
 }
 void CustomPage::updateChangelogButtons()
