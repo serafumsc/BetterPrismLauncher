@@ -153,6 +153,12 @@ QString normalizeWikiPageTitle(const QString& rawVer)
     return "Java_Edition_" + clean;
 }
 
+QString makeLink(const QString& url, const QString& label)
+{
+    const QString lt = QString(QChar(60));
+    const QString gt = QString(QChar(62));
+    return lt + "a href=\"" + url + "\"" + gt + label + lt + "/a" + gt;
+}
 
 }  // namespace
 
