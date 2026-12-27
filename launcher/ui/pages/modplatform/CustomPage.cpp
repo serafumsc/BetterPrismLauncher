@@ -79,43 +79,43 @@ QString resolveUpdateAliasRegex(const QString& rawSearch)
     };
 
     static const AliasEntry aliases[] = {
-        {"halloween", "a1\\.2\\.0.*"},
-        {"seecret", "a1\\.0\\.(4|5|11|14|15|16|17).*"},
-        {"adventure", "(b1\\.8.*|1\\.0\\.0)"},
-        {"pretty scary", "1\\.4\\.2"},
-        {"redstone", "1\\.5(\\.[12])?"},
-        {"horse", "1\\.6\\.[124]"},
-        {"changed the world", "1\\.7\\.[2-9]|1\\.7\\.10"},
-        {"bountiful", "1\\.8(\\.[1-9])?"},
-        {"combat", "1\\.9(\\.[1-4])?"},
-        {"frostburn", "1\\.10(\\.[12])?"},
-        {"exploration", "1\\.11(\\.[12])?"},
-        {"world of color", "1\\.12(\\.[12])?"},
-        {"aquatic", "1\\.13(\\.[12])?"},
-        {"village", "1\\.14(\\.[1-4])?"},
-        {"pillage", "1\\.14(\\.[1-4])?"},
-        {"buzzy", "1\\.15(\\.[12])?"},
-        {"bees", "1\\.15(\\.[12])?"},
-        {"nether", "1\\.16(\\.[1-5])?"},
-        {"caves", "1\\.1[78](\\.[12])?"},
-        {"cliffs", "1\\.1[78](\\.[12])?"},
-        {"wild", "1\\.19(\\.[1-4])?"},
-        {"trails", "1\\.20(\\.[1-4])?"},
-        {"tales", "1\\.20(\\.[1-4])?"},
-        {"bats and pots", "1\\.20\\.[34]"},
-        {"armored paws", "1\\.20\\.[56]"},
-        {"tricky", "1\\.21(\\.1)?"},
-        {"trials", "1\\.21(\\.1)?"},
-        {"bundles", "1\\.21\\.[23]"},
-        {"garden awakens", "1\\.21\\.4"},
-        {"spring to life", "1\\.21\\.5"},
-        {"chase the skies", "1\\.21\\.[678]"},
-        {"copper age", "1\\.21\\.(9|10)"},
-        {"mounts of mayhem", "1\\.21\\.11"},
-        {"tiny takeover", "26\\.1(\\.[12])?"},
-        {"chaos cubed", "26\\.2"},
-        {"wilderness bound", "26\\.3"},
-        {"deep freeze", "26\\.4(\\.1)?"},
+        {"halloween", "a1[.]2[.]0.*"},
+        {"seecret", "a1[.]0[.](4|5|11|14|15|16|17).*"},
+        {"adventure", "(b1[.]8.*|1[.]0[.]0)"},
+        {"pretty scary", "1[.]4[.]2"},
+        {"redstone", "1[.]5([.][12])?"},
+        {"horse", "1[.]6[.][124]"},
+        {"changed the world", "1[.]7[.][2-9]|1[.]7[.]10"},
+        {"bountiful", "1[.]8([.][1-9])?"},
+        {"combat", "1[.]9([.][1-4])?"},
+        {"frostburn", "1[.]10([.][12])?"},
+        {"exploration", "1[.]11([.][12])?"},
+        {"world of color", "1[.]12([.][12])?"},
+        {"aquatic", "1[.]13([.][12])?"},
+        {"village", "1[.]14([.][1-4])?"},
+        {"pillage", "1[.]14([.][1-4])?"},
+        {"buzzy", "1[.]15([.][12])?"},
+        {"bees", "1[.]15([.][12])?"},
+        {"nether", "1[.]16([.][1-5])?"},
+        {"caves", "1[.]1[78]([.][12])?"},
+        {"cliffs", "1[.]1[78]([.][12])?"},
+        {"wild", "1[.]19([.][1-4])?"},
+        {"trails", "1[.]20([.][1-4])?"},
+        {"tales", "1[.]20([.][1-4])?"},
+        {"bats and pots", "1[.]20[.][34]"},
+        {"armored paws", "1[.]20[.][56]"},
+        {"tricky", "1[.]21([.]1)?"},
+        {"trials", "1[.]21([.]1)?"},
+        {"bundles", "1[.]21[.][23]"},
+        {"garden awakens", "1[.]21[.]4"},
+        {"spring to life", "1[.]21[.]5"},
+        {"chase the skies", "1[.]21[.][678]"},
+        {"copper age", "1[.]21[.](9|10)"},
+        {"mounts of mayhem", "1[.]21[.]11"},
+        {"tiny takeover", "26[.]1([.][12])?"},
+        {"chaos cubed", "26[.]2"},
+        {"wilderness bound", "26[.]3"},
+        {"deep freeze", "26[.]4([.]1)?"},
     };
 
     for (const auto& item : aliases) {
@@ -130,9 +130,6 @@ QString resolveUpdateAliasRegex(const QString& rawSearch)
     }
     return QRegularExpression::escape(rawSearch.trimmed());
 }
-
-QString normalizeWikiPageTitle(const QString& rawVer)
-{
     QString clean = rawVer.trimmed();
     clean.remove("-lwjgl3", Qt::CaseInsensitive);
     clean.remove(QRegularExpression("^omni[-_]", QRegularExpression::CaseInsensitiveOption));
@@ -253,6 +250,21 @@ ui->loaderVersionList->setFilter(BaseVersionList::ParentVersionRole, Filters::eq
 suggestCurrent();
 updateChangelogButtons();
 }
+void CustomPage::setSelectedVersion(BaseVersion::Ptr version)
+{
+    m_selectedVersion = version;
+    const bool strictMcFilter = (m_selectedLoader == "net.minecraftforge" || m_selectedLoader == "net.neoforged" ||
+                                 m_selectedLoader == "net.modificationstation.stationapi" || m_selectedLoader == "com.risugami.modloader" ||
+                                 m_selectedLoader == "org.dimdev.rift");
+    if (m_selectedVersion && strictMcFilter) {
+        ui->loaderVersionList->setFilter(BaseVersionList::ParentVersionRole, Filters::equals(m_selectedVersion->descriptor()));
+    } else {
+        ui->loaderVersionList->setFilter(BaseVersionList::ParentVersionRole, Filters::regexp(QRegularExpression(".*")));
+    }
+    suggestCurrent();
+    updateChangelogButtons();
+}
+
 void CustomPage::setSelectedLoaderVersion(BaseVersion::Ptr version)
 {
     m_selectedLoaderVersion = version;
@@ -303,8 +315,13 @@ void CustomPage::loaderFilterChanged()
     auto list = APPLICATION->metadataIndex()->get(m_selectedLoader);
     if (list) {
         ui->loaderVersionList->initialize(list.get());
-        if (m_selectedVersion) {
+        const bool strictMcFilter = (m_selectedLoader == "net.minecraftforge" || m_selectedLoader == "net.neoforged" ||
+                                     m_selectedLoader == "net.modificationstation.stationapi" ||
+                                     m_selectedLoader == "com.risugami.modloader" || m_selectedLoader == "org.dimdev.rift");
+        if (m_selectedVersion && strictMcFilter) {
             ui->loaderVersionList->setFilter(BaseVersionList::ParentVersionRole, Filters::equals(m_selectedVersion->descriptor()));
+        } else {
+            ui->loaderVersionList->setFilter(BaseVersionList::ParentVersionRole, Filters::regexp(QRegularExpression(".*")));
         }
         ui->loaderVersionList->loadList();
     }
@@ -332,14 +349,18 @@ void CustomPage::loaderRefresh()
 
 void CustomPage::filterChanged()
 {
+    const bool relOn = ui->releaseFilter->isChecked();
+    const bool snapOn = ui->snapshotFilter->isChecked();
+    const bool preOn = ui->preReleaseFilter->isChecked();
+
     QStringList out;
     if (ui->alphaFilter->isChecked())
         out << "(alpha|old_alpha)";
     if (ui->betaFilter->isChecked())
         out << "(beta|old_beta)";
-    if (ui->snapshotFilter->isChecked() || ui->preReleaseFilter->isChecked())
+    if (snapOn || preOn)
         out << "(snapshot|pre-release|release_candidate)";
-    if (ui->releaseFilter->isChecked())
+    if (relOn)
         out << "(release)";
     if (ui->experimentsFilter->isChecked())
         out << "(experiment)";
@@ -356,16 +377,20 @@ void CustomPage::filterChanged()
     const QString search = ui->versionSearchEdit->text().trimmed();
     const QString searchPattern = resolveUpdateAliasRegex(search);
     const QString aprilFoolsPattern =
-        "15w14a|1\\.RV-Pre1|3D Shareware v1\\.34|20w14infinite|20w14~|22w13oneblockatatime|23w13a_or_b|24w14potato|25w14craftmine";
+        "15w14a|1[.]RV-Pre1|3D Shareware v1[.]34|20w14infinite|20w14~|22w13oneblockatatime|23w13a_or_b|24w14potato|25w14craftmine";
 
     QStringList excludeParts;
     if (!ui->aprilFoolsFilter->isChecked())
         excludeParts << aprilFoolsPattern;
-    if (!ui->preReleaseFilter->isChecked())
+    if (!preOn)
         excludeParts << ".*-(pre|rc)[0-9]*";
 
     QString versionRegex;
-    if (!excludeParts.isEmpty() && !searchPattern.isEmpty()) {
+    if (preOn && !snapOn && !relOn) {
+        versionRegex = searchPattern.isEmpty()
+                           ? QStringLiteral(".*-(pre|rc)[0-9]*")
+                           : QString("^(?=.*-(pre|rc)[0-9]*).*%1").arg(searchPattern);
+    } else if (!excludeParts.isEmpty() && !searchPattern.isEmpty()) {
         versionRegex = QString("^(?!(%1)$).*%2").arg(excludeParts.join('|'), searchPattern);
     } else if (!excludeParts.isEmpty()) {
         versionRegex = QString("^(?!(%1)$).*$").arg(excludeParts.join('|'));
@@ -437,7 +462,8 @@ void CustomPage::openInternalChangelog()
                                            QRegularExpression::DotMatchesEverythingOption | QRegularExpression::CaseInsensitiveOption));
         htmlText.remove(QRegularExpression(R"(\{\s*"title"\s*:.*?"footer"\s*:.*?\})",
                                            QRegularExpression::DotMatchesEverythingOption));
-        htmlText.remove(QRegularExpression(lt + "img[^>]*" + gt, QRegularExpression::CaseInsensitiveOption));
+               htmlText.replace(QStringLiteral("src=\"/"), QString("src=\"%1/").arg(hostWiki));
+        htmlText.replace(QStringLiteral("src=\"//"), QStringLiteral("src=\"https://"));
         htmlText.remove(QRegularExpression(lt + R"(span[^>]*class="[^"]*mw-editsection[^"]*"[^>]*)" + gt + ".*?" + lt + "/span" + gt,
                                            QRegularExpression::DotMatchesEverythingOption | QRegularExpression::CaseInsensitiveOption));
         htmlText.replace(QStringLiteral("href=\"/w/"), QString("href=\"%1/w/").arg(hostWiki));
