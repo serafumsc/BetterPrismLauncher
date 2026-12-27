@@ -124,38 +124,13 @@ QString resolveUpdateAliasRegex(const QString& rawSearch)
         }
     }
 
-    if (!matchedVersions.isEmpty()) {
+        if (!matchedVersions.isEmpty()) {
         matchedVersions << QRegularExpression::escape(rawSearch.trimmed());
         return QString("(?:%1)").arg(matchedVersions.join('|'));
     }
     return QRegularExpression::escape(rawSearch.trimmed());
 }
-    QString clean = rawVer.trimmed();
-    clean.remove("-lwjgl3", Qt::CaseInsensitive);
-    clean.remove(QRegularExpression("^omni[-_]", QRegularExpression::CaseInsensitiveOption));
-    clean.remove(QRegularExpression("^betacraft[-_]", QRegularExpression::CaseInsensitiveOption));
 
-        if (clean.startsWith("inf-"))
-        return "Java_Edition_Infdev_" + clean.mid(4);
-    if (clean.startsWith("in-"))
-        return "Java_Edition_Indev_" + clean.mid(3);
-    if (clean.startsWith("rd-"))
-        return "Java_Edition_pre-Classic_" + clean;
-    if (clean.startsWith("c0."))
-        return "Java_Edition_Classic_" + clean.mid(1);
-    if (clean.startsWith('a') && clean.size() > 1 && clean[1].isDigit())
-        return "Java_Edition_Alpha_v" + clean.mid(1);
-    if (clean.startsWith('b') && clean.size() > 1 && clean[1].isDigit())
-        return "Java_Edition_Beta_" + clean.mid(1);
-    return "Java_Edition_" + clean;
-}
-
-QString makeLink(const QString& url, const QString& label)
-{
-    const QString lt = QString(QChar(60));
-    const QString gt = QString(QChar(62));
-    return lt + "a href=\"" + url + "\"" + gt + label + lt + "/a" + gt;
-}
 QString normalizeWikiPageTitle(const QString& rawVer)
 {
     QString clean = rawVer.trimmed();
@@ -177,6 +152,7 @@ QString normalizeWikiPageTitle(const QString& rawVer)
         return "Java_Edition_Beta_" + clean.mid(1);
     return "Java_Edition_" + clean;
 }
+
 
 }  // namespace
 
