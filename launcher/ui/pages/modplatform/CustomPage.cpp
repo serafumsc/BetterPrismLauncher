@@ -41,7 +41,7 @@
 #include <QVBoxLayout>
 #include "Application.h"
 #include "meta/Index.h"
-#include "minecraft/VanillaTask.h"
+#include "minecraft/VanillaInstanceCreationTask.h"
 #include "DesktopServices.h"
 #include "Filter.h"
 #include "VersionProxyModel.h"
@@ -79,7 +79,7 @@ void CustomPage::setSelectedVersion(BaseVersion::Ptr version)
 {
 m_selectedVersion = version;
 if (m_selectedVersion) {
-dialog->setSuggestedPack(m_selectedVersion->name(), new VanillaCreationTask(m_selectedVersion));
+dialog->setSuggestedPack(m_selectedVersion->name(), new VanillaInstanceCreationTask(m_selectedVersion));
 } else {
     dialog->setSuggestedPack();
 }
