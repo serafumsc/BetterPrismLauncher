@@ -488,7 +488,7 @@ makeLink(wikiUrl, "Minecraft Wiki") + " | " + makeLink(omniUrl, "Omniarchive"));
     notesReq.setHeader(QNetworkRequest::UserAgentHeader, "BetterPrismLauncher/1.1");
     auto* notesReply = nam->get(notesReq);
 
-    QObject::connect(notesReply, &QNetworkReply::finished, dlg, [notesReply, ver, wikiUrl, renderCleanHtml, loadFromWiki]() {
+        QObject::connect(notesReply, &QNetworkReply::finished, dlg, [notesReply, ver, wikiUrl, renderCleanHtml, loadFromWiki]() {
         notesReply->deleteLater();
         if (notesReply->error() == QNetworkReply::NoError) {
             const auto entries = QJsonDocument::fromJson(notesReply->readAll()).object()["entries"].toArray();
@@ -509,5 +509,38 @@ makeLink(wikiUrl, "Minecraft Wiki") + " | " + makeLink(omniUrl, "Omniarchive"));
 
     dlg->show();
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
