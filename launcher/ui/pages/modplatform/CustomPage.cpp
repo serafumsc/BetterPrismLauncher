@@ -485,7 +485,6 @@ void CustomPage::openInternalChangelog()
         auto* reply = nam->get(req);
 
                        QObject::connect(reply, &QNetworkReply::finished, dlg, [reply, browser, ver, type, wikiUrl, omniUrl, hostWiki, wikiPage, renderCleanHtml]() {
-{
             reply->deleteLater();
 if (reply->error() != QNetworkReply::NoError) {
 browser->setHtml(QString("Minecraft %1: ошибка сети (%2) — ").arg(ver, reply->errorString().toHtmlEscaped()) +
