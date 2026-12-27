@@ -41,7 +41,7 @@
 #include <QVBoxLayout>
 #include "Application.h"
 #include "meta/Index.h"
-#include "VanillaTask.h"
+#include "minecraft/VanillaTask.h"
 #include "DesktopServices.h"
 #include "Filter.h"
 #include "VersionProxyModel.h"
