@@ -79,7 +79,7 @@ void CustomPage::setSelectedVersion(BaseVersion::Ptr version)
 {
 m_selectedVersion = version;
 if (m_selectedVersion) {
-dialog->setSuggestedPack(m_selectedVersion->name(), new VanillaInstanceCreationTask(m_selectedVersion));
+dialog->setSuggestedPack(m_selectedVersion->name(), new VanillaCreationTask(m_selectedVersion));
 } else {
     dialog->setSuggestedPack();
 }
