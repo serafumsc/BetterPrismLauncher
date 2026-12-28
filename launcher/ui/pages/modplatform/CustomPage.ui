@@ -5,6 +5,9 @@
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>850</width><height>640</height></rect>
   </property>
+    <property name="styleSheet">
+   <string notr="true">QCheckBox, QRadioButton { spacing: 4px; padding: 0px; margin: 0px; }</string>
+  </property>
   <layout class="QVBoxLayout" name="verticalLayout_5">
    <property name="leftMargin"><number>0</number></property>
    <property name="topMargin"><number>0</number></property>
@@ -50,11 +53,11 @@
             <sizepolicy hsizetype="Expanding" vsizetype="Expanding"><horstretch>0</horstretch><verstretch>0</verstretch></sizepolicy>
            </property>
           </widget>
-         </item>
-         <item>
-                  <layout class="QGridLayout" name="verticalLayout">
-         <property name="verticalSpacing">
-          <number>2</number>
+                  <property name="verticalSpacing">
+          <number>1</number>
+         </property>
+         <property name="horizontalSpacing">
+          <number>8</number>
          </property>
          <item row="0" column="0" colspan="2"><widget class="QLabel" name="label"><property name="text"><string>Filters</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
          <item row="1" column="0"><widget class="QCheckBox" name="releaseFilter"><property name="text"><string>Releases</string></property><property name="checked"><bool>true</bool></property></widget></item>
