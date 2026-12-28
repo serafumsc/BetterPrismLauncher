@@ -55,6 +55,7 @@
    <addaction name="actionHelpButton"/>
    <addaction name="actionCheckUpdate"/>
    <addaction name="separator"/>
+   <addaction name="actionClearMetadata"/>
    <addaction name="actionCAT"/>
    <addaction name="actionAccountsButton"/>
   </widget>
@@ -664,7 +665,7 @@
     <iconset theme="refresh"/>
    </property>
    <property name="text">
-    <string>&amp;Clear Metadata Cache</string>
+    <string>Refresh</string>
    </property>
    <property name="toolTip">
     <string>Clear cached metadata</string>
