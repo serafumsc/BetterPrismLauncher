@@ -49,19 +49,26 @@
         <layout class="QHBoxLayout" name="minecraftLayout">
          <item>
           <widget class="VersionSelectWidget" name="versionList" native="true">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Expanding" vsizetype="Expanding"><horstretch>0</horstretch><verstretch>0</verstretch></sizepolicy>
-           </property>
-          </widget>
-                  <property name="verticalSpacing">
-          <number>1</number>
-         </property>
-         <property name="horizontalSpacing">
-          <number>8</number>
-         </property>
-         <item row="0" column="0" colspan="2"><widget class="QLabel" name="label"><property name="text"><string>Filters</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
-         <item row="1" column="0"><widget class="QCheckBox" name="releaseFilter"><property name="text"><string>Releases</string></property><property name="checked"><bool>true</bool></property></widget></item>
-         <item row="2" column="0"><widget class="QCheckBox" name="preReleaseFilter"><property name="text"><string>Pre-releases</string></property><property name="checked"><bool>false</bool></property></widget></item>
+                 <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <layout class="QGridLayout" name="verticalLayout">
+       <property name="verticalSpacing">
+        <number>1</number>
+       </property>
+       <property name="horizontalSpacing">
+        <number>8</number>
+       </property>
+       <item row="0" column="0" colspan="2"><widget class="QLabel" name="label"><property name="text"><string>Filters</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+       <item row="1" column="0"><widget class="QCheckBox" name="releaseFilter"><property name="text"><string>Releases</string></property><property name="checked"><bool>true</bool></property></widget></item>
+       <item row="2" column="0"><widget class="QCheckBox" name="preReleaseFilter"><property name="text"><string>Pre-releases</string></property><property name="checked"><bool>false</bool></property></widget></item>
+
          <item row="3" column="0"><widget class="QCheckBox" name="snapshotFilter"><property name="text"><string>Snapshots</string></property></widget></item>
          <item row="4" column="0"><widget class="QCheckBox" name="aprilFoolsFilter"><property name="text"><string>April Fools</string></property><property name="checked"><bool>false</bool></property></widget></item>
          <item row="5" column="0"><widget class="QCheckBox" name="experimentsFilter"><property name="text"><string>Experiments</string></property></widget></item>
