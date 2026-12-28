@@ -1165,6 +1165,8 @@ if (!APPLICATION->metacache()->evictAll()) {
 CustomMessageBox::selectable(this, tr("Error"), tr("Metadata cache clear Failed!"), QMessageBox::Warning)->show();
 }
 APPLICATION->metacache()->SaveNow();
+        refreshInstances();
+    reloadMinecraftSites();
 }
 #ifdef Q_OS_MAC
 void MainWindow::on_actionAddToPATH_triggered()
