@@ -668,7 +668,7 @@
     <string>Refresh</string>
    </property>
    <property name="toolTip">
-    <string>Clear cached metadata</string>
+   <string>&amp;Clear Metadata Cache</string>
    </property>
   </action>
   <action name="actionViewLog">
