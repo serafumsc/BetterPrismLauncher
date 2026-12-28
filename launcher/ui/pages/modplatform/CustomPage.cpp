@@ -180,6 +180,14 @@ CustomPage::CustomPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(par
     connect(ui->experimentsFilter, &QCheckBox::stateChanged, this, &CustomPage::filterChanged);
     connect(ui->betacraftFilter, &QCheckBox::stateChanged, this, &CustomPage::filterChanged);
     connect(ui->omniarchiveFilter, &QCheckBox::stateChanged, this, &CustomPage::filterChanged);
+        for (QCheckBox* cb : {
+        ui->combatTestsFilter, ui->specialDevFilter, ui->unobfuscatedFilter,
+        ui->demoFilter, ui->lwjgl3Filter, ui->infdevFilter, ui->indevFilter,
+        ui->survivalTestFilter, ui->multiplayerTestFilter, ui->classicFilter,
+        ui->preClassicFilter, ui->pcFilter
+    }) {
+        connect(cb, &QCheckBox::stateChanged, this, &CustomPage::filterChanged);
+    }
     connect(ui->aprilFoolsFilter, &QCheckBox::stateChanged, this, &CustomPage::filterChanged);
     connect(ui->versionSearchEdit, &QLineEdit::textChanged, this, &CustomPage::filterChanged);
 
@@ -332,6 +340,9 @@ void CustomPage::updateChangelogButtons()
 void CustomPage::refresh()
 {
     ui->versionList->loadList(true);
+    if (!m_selectedLoader.isEmpty()) {
+        loaderRefresh();
+    }
 }
 
 void CustomPage::loaderRefresh()
@@ -344,47 +355,92 @@ void CustomPage::loaderRefresh()
 void CustomPage::filterChanged()
 {
     const bool relOn = ui->releaseFilter->isChecked();
-    const bool snapOn = ui->snapshotFilter->isChecked();
     const bool preOn = ui->preReleaseFilter->isChecked();
+    const bool snapOn = ui->snapshotFilter->isChecked();
+    const bool aprilOn = ui->aprilFoolsFilter->isChecked();
+    const bool expOn = ui->experimentsFilter->isChecked();
+    const bool combatOn = ui->combatTestsFilter->isChecked();
+    const bool specialOn = ui->specialDevFilter->isChecked();
+    const bool unobfOn = ui->unobfuscatedFilter->isChecked();
+    const bool demoOn = ui->demoFilter->isChecked();
+    const bool lwjgl3On = ui->lwjgl3Filter->isChecked();
+    const bool bcOn = ui->betacraftFilter->isChecked();
 
-    QStringList out;
-    if (ui->alphaFilter->isChecked())
-        out << "(alpha|old_alpha)";
-    if (ui->betaFilter->isChecked())
-        out << "(beta|old_beta)";
-    if (snapOn || preOn)
-        out << "(snapshot|pre-release|release_candidate)";
-    if (relOn)
-        out << "(release)";
-    if (ui->experimentsFilter->isChecked())
-        out << "(experiment)";
-    if (ui->betacraftFilter->isChecked())
-        out << "(betacraft|old_alpha|old_beta)";
-    if (ui->omniarchiveFilter->isChecked())
-        out << "(omniarchive|old_alpha|old_beta)";
-    if (ui->aprilFoolsFilter->isChecked())
-        out << "(april-fools)";
+    const bool betaOn = ui->betaFilter->isChecked();
+    const bool alphaOn = ui->alphaFilter->isChecked();
+    const bool infdevOn = ui->infdevFilter->isChecked();
+    const bool indevOn = ui->indevFilter->isChecked();
+    const bool survTestOn = ui->survivalTestFilter->isChecked();
+    const bool mpTestOn = ui->multiplayerTestFilter->isChecked();
+    const bool classicOn = ui->classicFilter->isChecked();
+    const bool preClassicOn = ui->preClassicFilter->isChecked();
+    const bool pcOn = ui->pcFilter->isChecked();
+    const bool omniOn = ui->omniarchiveFilter->isChecked();
 
-    const QString regexp = out.isEmpty() ? QStringLiteral("^$") : QString("^(%1)$").arg(out.join('|'));
-    ui->versionList->setFilter(BaseVersionList::TypeRole, Filters::regexp(QRegularExpression(regexp)));
+    const bool anyRetroEra = alphaOn || infdevOn || indevOn || survTestOn || mpTestOn || classicOn || preClassicOn || pcOn;
+    const bool anySpecial = expOn || combatOn || specialOn || unobfOn || demoOn;
+
+    QStringList types;
+    if (relOn || lwjgl3On || unobfOn || demoOn || specialOn)
+        types << "release";
+    if (preOn)
+        types << "pre-release" << "release_candidate" << "snapshot";
+    if (snapOn || aprilOn)
+        types << "snapshot" << "april-fools";
+    if (anySpecial)
+        types << "experiment" << "snapshot" << "special";
+    if (betaOn)
+        types << "beta" << "old_beta";
+    if (anyRetroEra)
+        types << "alpha" << "old_alpha" << "indev" << "infdev" << "classic" << "pre-classic" << "release";
+    if (bcOn)
+        types << "betacraft";
+    if (omniOn)
+        types << "omniarchive";
+
+    types.removeDuplicates();
+    const QString typeRegexp = types.isEmpty() ? QStringLiteral("^$") : QString("^(%1)$").arg(types.join('|'));
+    ui->versionList->setFilter(BaseVersionList::TypeRole, Filters::regexp(QRegularExpression(typeRegexp)));
 
     const QString search = ui->versionSearchEdit->text().trimmed();
     const QString searchPattern = resolveUpdateAliasRegex(search);
-    const QString aprilFoolsPattern =
+    const QString aprilPattern =
         "15w14a|1[.]RV-Pre1|3D Shareware v1[.]34|20w14infinite|20w14~|22w13oneblockatatime|23w13a_or_b|24w14potato|25w14craftmine";
 
     QStringList excludeParts;
-    if (!ui->aprilFoolsFilter->isChecked())
-        excludeParts << aprilFoolsPattern;
+    if (!snapOn && !aprilOn)
+        excludeParts << aprilPattern;
     if (!preOn)
-        excludeParts << ".*-(pre|rc)[0-9]*";
+        excludeParts << ".*-(pre|rc)[0-9]*.*";
+    if (!lwjgl3On)
+        excludeParts << ".*-lwjgl3.*";
+    if (!expOn && !combatOn)
+        excludeParts << ".*combat.*";
+    if (!specialOn)
+        excludeParts << ".*(special|dev|test).*";
+    if (!unobfOn)
+        excludeParts << ".*unobfuscated.*";
+    if (!demoOn)
+        excludeParts << ".*(demo|pc-gamer).*";
+    if (!alphaOn)
+        excludeParts << "(a1[.]|alpha-).*";
+    if (!infdevOn)
+        excludeParts << "(inf-|infdev-).*";
+    if (!indevOn)
+        excludeParts << "(in-|indev-).*";
+    if (!classicOn && !survTestOn)
+        excludeParts << ".*(_st|survival-test).*";
+    if (!classicOn && !mpTestOn)
+        excludeParts << ".*(multiplayer-test|c0\\.0\\.(1[5-9]|2[0-3])).*";
+    if (!classicOn && !survTestOn && !mpTestOn)
+        excludeParts << "(c0[.]|classic-).*";
+    if (!preClassicOn)
+        excludeParts << "(rd-|pre-classic-).*";
+    if (!pcOn)
+        excludeParts << "(pc-|.*-pc).*";
 
     QString versionRegex;
-    if (preOn && !snapOn && !relOn) {
-        versionRegex = searchPattern.isEmpty()
-                           ? QStringLiteral(".*-(pre|rc)[0-9]*")
-                           : QString("^(?=.*-(pre|rc)[0-9]*).*%1").arg(searchPattern);
-    } else if (!excludeParts.isEmpty() && !searchPattern.isEmpty()) {
+    if (!excludeParts.isEmpty() && !searchPattern.isEmpty()) {
         versionRegex = QString("^(?!(%1)$).*%2").arg(excludeParts.join('|'), searchPattern);
     } else if (!excludeParts.isEmpty()) {
         versionRegex = QString("^(?!(%1)$).*$").arg(excludeParts.join('|'));
@@ -462,6 +518,8 @@ void CustomPage::openInternalChangelog()
                                            QRegularExpression::DotMatchesEverythingOption | QRegularExpression::CaseInsensitiveOption));
         htmlText.replace(QStringLiteral("href=\"/w/"), QString("href=\"%1/w/").arg(hostWiki));
         htmlText.replace(QStringLiteral("href=\"/wiki/"), QString("href=\"%1/wiki/").arg(hostWiki));
+            htmlText.remove(QRegularExpression(lt + "figure[^" + gt + "]*" + gt + ".*?" + lt + "/figure" + gt, QRegularExpression::DotMatchesEverythingOption | QRegularExpression::CaseInsensitiveOption));
+    htmlText.remove(QRegularExpression(lt + "img[^" + gt + "]*" + gt, QRegularExpression::CaseInsensitiveOption));
 
         const QString header = lt + "h2" + gt + "Minecraft " + ver + " (" + type + ")" + lt + "/h2" + gt +
                                lt + "p" + gt + makeLink(sourceLink, sourceLabel) + " | " + makeLink(omniUrl, "Каталог Omniarchive") + lt + "/p" + gt +
