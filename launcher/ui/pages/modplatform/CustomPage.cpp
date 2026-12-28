@@ -166,6 +166,7 @@ CustomPage::CustomPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(par
 {
     ui->setupUi(this);
     ensureUpdateTitlesLoaded();
+    
 
     connect(ui->refreshBtn, &QPushButton::clicked, this, &CustomPage::refresh);
     connect(ui->loaderRefreshBtn, &QPushButton::clicked, this, &CustomPage::loaderRefresh);
@@ -211,6 +212,9 @@ CustomPage::CustomPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(par
     connect(ui->loaderVersionList, &VersionSelectWidget::selectedVersionChanged, this, &CustomPage::setSelectedLoaderVersion);
 
     ui->versionList->initialize(APPLICATION->metadataIndex()->get("net.minecraft").get());
+        if (auto* header = ui->versionList->view()->header()) {
+        header->setSectionResizeMode(0, QHeaderView::Stretch);
+    }
     filterChanged();
     loaderFilterChanged();
 }
@@ -377,22 +381,43 @@ void CustomPage::filterChanged()
     const bool pcOn = ui->pcFilter->isChecked();
     const bool omniOn = ui->omniarchiveFilter->isChecked();
 
-    const bool anyRetroEra = alphaOn || infdevOn || indevOn || survTestOn || mpTestOn || classicOn || preClassicOn || pcOn;
-    const bool anySpecial = expOn || combatOn || specialOn || unobfOn || demoOn;
-
     QStringList types;
-    if (relOn || lwjgl3On || unobfOn || demoOn || specialOn)
+    if (relOn)
         types << "release";
     if (preOn)
         types << "pre-release" << "release_candidate" << "snapshot";
     if (snapOn || aprilOn)
         types << "snapshot" << "april-fools";
-    if (anySpecial)
+    if (expOn)
         types << "experiment" << "snapshot" << "special";
+    if (combatOn)
+        types << "combat-test" << "experiment" << "snapshot";
+    if (specialOn)
+        types << "special" << "experiment" << "snapshot" << "release";
+    if (unobfOn)
+        types << "unobfuscated" << "release" << "snapshot";
+    if (demoOn)
+        types << "demo" << "release" << "old_alpha" << "old_beta";
+    if (lwjgl3On)
+        types << "lwjgl3" << "release" << "snapshot";
     if (betaOn)
         types << "beta" << "old_beta";
-    if (anyRetroEra)
-        types << "alpha" << "old_alpha" << "indev" << "infdev" << "classic" << "pre-classic";
+    if (alphaOn)
+        types << "alpha" << "old_alpha";
+    if (infdevOn)
+        types << "infdev" << "old_alpha";
+    if (indevOn)
+        types << "indev" << "old_alpha";
+    if (survTestOn)
+        types << "survival-test" << "old_alpha" << "classic";
+    if (mpTestOn)
+        types << "multiplayer-test" << "old_alpha" << "classic";
+    if (classicOn)
+        types << "classic" << "old_alpha";
+    if (preClassicOn)
+        types << "pre-classic" << "old_alpha";
+    if (pcOn)
+        types << "pc" << "old_alpha" << "old_beta" << "release";
     if (bcOn)
         types << "betacraft";
     if (omniOn)
@@ -408,13 +433,13 @@ void CustomPage::filterChanged()
         "15w14a|1[.]RV-Pre1|3D Shareware v1[.]34|20w14infinite|20w14~|22w13oneblockatatime|23w13a_or_b|24w14potato|25w14craftmine";
 
     QStringList excludeParts;
-    if (!snapOn && !aprilOn)
+    if (!aprilOn)
         excludeParts << aprilPattern;
     if (!preOn)
         excludeParts << ".*-(pre|rc)[0-9]*.*";
     if (!lwjgl3On)
         excludeParts << ".*-lwjgl3.*";
-    if (!expOn && !combatOn)
+    if (!combatOn)
         excludeParts << ".*combat.*";
     if (!specialOn)
         excludeParts << ".*(special|dev|test).*";
@@ -422,25 +447,47 @@ void CustomPage::filterChanged()
         excludeParts << ".*unobfuscated.*";
     if (!demoOn)
         excludeParts << ".*(demo|pc-gamer).*";
-    if (!alphaOn)
+    if (!alphaOn && !bcOn && !omniOn)
         excludeParts << "(a1[.]|alpha-).*";
-    if (!infdevOn)
+    if (!infdevOn && !bcOn && !omniOn)
         excludeParts << "(inf-|infdev-).*";
-    if (!indevOn)
+    if (!indevOn && !bcOn && !omniOn)
         excludeParts << "(in-|indev-).*";
-    if (!classicOn && !survTestOn)
+    if (!survTestOn && !bcOn && !omniOn)
         excludeParts << ".*(_st|survival-test).*";
-    if (!classicOn && !mpTestOn)
+    if (!mpTestOn && !bcOn && !omniOn)
         excludeParts << ".*(multiplayer-test|c0\\.0\\.(1[5-9]|2[0-3])).*";
-    if (!classicOn && !survTestOn && !mpTestOn)
+    if (!classicOn && !survTestOn && !mpTestOn && !bcOn && !omniOn)
         excludeParts << "(c0[.]|classic-).*";
-    if (!preClassicOn)
+    if (!preClassicOn && !bcOn && !omniOn)
         excludeParts << "(rd-|pre-classic-).*";
-    if (!pcOn)
-        excludeParts << "(pc-|.*-pc).*";
+    if (!pcOn && !bcOn && !omniOn)
+        excludeParts << "(pc-|.*-pc|pc-gamer).*";
+
+    QStringList onlyInclude;
+    if (!relOn && !snapOn && !expOn) {
+        if (aprilOn) onlyInclude << aprilPattern;
+        if (preOn) onlyInclude << ".*-(pre|rc)[0-9]*.*";
+        if (combatOn) onlyInclude << ".*combat.*";
+        if (specialOn) onlyInclude << ".*(special|dev|test).*";
+        if (unobfOn) onlyInclude << ".*unobfuscated.*";
+        if (demoOn) onlyInclude << ".*(demo|pc-gamer).*";
+        if (lwjgl3On) onlyInclude << ".*-lwjgl3.*";
+        if (indevOn) onlyInclude << "(in-|indev-).*";
+        if (infdevOn) onlyInclude << "(inf-|infdev-).*";
+        if (survTestOn) onlyInclude << ".*(_st|survival-test).*";
+        if (mpTestOn) onlyInclude << ".*(multiplayer-test|c0\\.0\\.(1[5-9]|2[0-3])).*";
+        if (classicOn) onlyInclude << "(c0[.]|classic-).*";
+        if (preClassicOn) onlyInclude << "(rd-|pre-classic-).*";
+        if (pcOn) onlyInclude << "(pc-|.*-pc|pc-gamer).*";
+    }
 
     QString versionRegex;
-    if (!excludeParts.isEmpty() && !searchPattern.isEmpty()) {
+    if (!onlyInclude.isEmpty()) {
+        versionRegex = searchPattern.isEmpty()
+            ? QString("^(%1)$").arg(onlyInclude.join('|'))
+            : QString("^(%1)$.*%2").arg(onlyInclude.join('|'), searchPattern);
+    } else if (!excludeParts.isEmpty() && !searchPattern.isEmpty()) {
         versionRegex = QString("^(?!(%1)$).*%2").arg(excludeParts.join('|'), searchPattern);
     } else if (!excludeParts.isEmpty()) {
         versionRegex = QString("^(?!(%1)$).*$").arg(excludeParts.join('|'));
@@ -460,7 +507,7 @@ void CustomPage::openOfficialChangelog()
     const QString type = m_selectedVersion->typeString();
     const QString wikiPage = normalizeWikiPageTitle(ver);
     const QString hostWiki = QStringLiteral("https://") + QStringLiteral("minecraft.wiki");
-    const QString omniCatalog = QStringLiteral("https://") + QStringLiteral("omniarchive.net/");
+    const QString omniCatalog = QStringLiteral("https://") + QStringLiteral("omniarchive.net/downloads.html");
 
     const bool isArchive = (type == "omniarchive" || type == "betacraft" || type == "old_alpha" || type == "old_beta" ||
                             ver.contains("omni", Qt::CaseInsensitive) || ver.contains("betacraft", Qt::CaseInsensitive) ||
