@@ -52,20 +52,42 @@
           </widget>
          </item>
          <item>
-          <layout class="QVBoxLayout" name="verticalLayout">
-           <item><widget class="QLabel" name="label"><property name="text"><string>Filter</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
-           <item><widget class="QCheckBox" name="releaseFilter"><property name="text"><string>Releases</string></property><property name="checked"><bool>true</bool></property></widget></item>
-           <item><widget class="QCheckBox" name="preReleaseFilter"><property name="text"><string>Pre-releases</string></property><property name="checked"><bool>false</bool></property></widget></item>
-           <item><widget class="QCheckBox" name="snapshotFilter"><property name="text"><string>Snapshots</string></property></widget></item>
-           <item><widget class="QCheckBox" name="aprilFoolsFilter"><property name="text"><string>April Fools</string></property><property name="checked"><bool>false</bool></property></widget></item>
-           <item><widget class="QCheckBox" name="betaFilter"><property name="text"><string>Betas</string></property></widget></item>
-           <item><widget class="QCheckBox" name="alphaFilter"><property name="text"><string>Alphas</string></property></widget></item>
-           <item><widget class="QCheckBox" name="experimentsFilter"><property name="text"><string>Experiments</string></property></widget></item>
-           <item><widget class="QCheckBox" name="betacraftFilter"><property name="text"><string>BetaCraft</string></property><property name="checked"><bool>false</bool></property></widget></item>
-           <item><widget class="QCheckBox" name="omniarchiveFilter"><property name="text"><string>Omniarchive</string></property><property name="checked"><bool>false</bool></property></widget></item>
-           <item><spacer name="verticalSpacer"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property></spacer></item>
-           <item><widget class="QPushButton" name="refreshBtn"><property name="text"><string>Refresh</string></property></widget></item>
-          </layout>
+                  <layout class="QGridLayout" name="verticalLayout">
+         <property name="verticalSpacing">
+          <number>2</number>
+         </property>
+         <item row="0" column="0" colspan="2"><widget class="QLabel" name="label"><property name="text"><string>Filters</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+         <item row="1" column="0"><widget class="QCheckBox" name="releaseFilter"><property name="text"><string>Releases</string></property><property name="checked"><bool>true</bool></property></widget></item>
+         <item row="2" column="0"><widget class="QCheckBox" name="preReleaseFilter"><property name="text"><string>Pre-releases</string></property><property name="checked"><bool>false</bool></property></widget></item>
+         <item row="3" column="0"><widget class="QCheckBox" name="snapshotFilter"><property name="text"><string>Snapshots</string></property></widget></item>
+         <item row="4" column="0"><widget class="QCheckBox" name="aprilFoolsFilter"><property name="text"><string>April Fools</string></property><property name="checked"><bool>false</bool></property></widget></item>
+         <item row="5" column="0"><widget class="QCheckBox" name="experimentsFilter"><property name="text"><string>Experiments</string></property></widget></item>
+         <item row="6" column="0"><widget class="QCheckBox" name="combatTestsFilter"><property name="text"><string>Combat Tests</string></property></widget></item>
+         <item row="7" column="0"><widget class="QCheckBox" name="specialDevFilter"><property name="text"><string>Special / Dev</string></property></widget></item>
+         <item row="8" column="0"><widget class="QCheckBox" name="unobfuscatedFilter"><property name="text"><string>Unobfuscated</string></property></widget></item>
+         <item row="9" column="0"><widget class="QCheckBox" name="demoFilter"><property name="text"><string>Demo</string></property></widget></item>
+         <item row="10" column="0"><widget class="QCheckBox" name="lwjgl3Filter"><property name="text"><string>LWJGL 3</string></property></widget></item>
+         <item row="11" column="0"><widget class="QCheckBox" name="betacraftFilter"><property name="text"><string>BetaCraft</string></property><property name="checked"><bool>false</bool></property></widget></item>
+
+         <item row="1" column="1"><widget class="QCheckBox" name="betaFilter"><property name="text"><string>Betas</string></property></widget></item>
+         <item row="2" column="1"><widget class="QCheckBox" name="alphaFilter"><property name="text"><string>Alphas</string></property></widget></item>
+         <item row="3" column="1"><widget class="QCheckBox" name="infdevFilter"><property name="text"><string>Infdev</string></property></widget></item>
+         <item row="4" column="1"><widget class="QCheckBox" name="indevFilter"><property name="text"><string>Indev</string></property></widget></item>
+         <item row="5" column="1"><widget class="QCheckBox" name="survivalTestFilter"><property name="text"><string>Survival Test</string></property></widget></item>
+         <item row="6" column="1"><widget class="QCheckBox" name="multiplayerTestFilter"><property name="text"><string>Multiplayer Test</string></property></widget></item>
+         <item row="7" column="1"><widget class="QCheckBox" name="classicFilter"><property name="text"><string>Classic</string></property></widget></item>
+         <item row="8" column="1"><widget class="QCheckBox" name="preClassicFilter"><property name="text"><string>Pre-Classic</string></property></widget></item>
+         <item row="9" column="1"><widget class="QCheckBox" name="pcFilter"><property name="text"><string>PC</string></property></widget></item>
+         <item row="10" column="1"><widget class="QCheckBox" name="omniarchiveFilter"><property name="text"><string>Omniarchive</string></property><property name="checked"><bool>false</bool></property></widget></item>
+
+         <item row="12" column="0" colspan="2">
+          <spacer name="verticalSpacer">
+           <property name="orientation"><enum>Qt::Vertical</enum></property>
+           <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+          </spacer>
+         </item>
+         <item row="13" column="0" colspan="2"><widget class="QPushButton" name="refreshBtn"><property name="text"><string>Refresh</string></property></widget></item>
+        </layout>
          </item>
         </layout>
        </item>
