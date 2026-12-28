@@ -392,7 +392,7 @@ void CustomPage::filterChanged()
     if (betaOn)
         types << "beta" << "old_beta";
     if (anyRetroEra)
-        types << "alpha" << "old_alpha" << "indev" << "infdev" << "classic" << "pre-classic" << "release";
+        types << "alpha" << "old_alpha" << "indev" << "infdev" << "classic" << "pre-classic";
     if (bcOn)
         types << "betacraft";
     if (omniOn)
